@@ -1,5 +1,6 @@
 package com.coderaah.medtrack.patient.service;
 
+import com.coderaah.medtrack.patient.domain.AllergyStatus;
 import com.coderaah.medtrack.patient.domain.PatientAllergy;
 import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.patient.dto.AllergyRequest;
@@ -11,13 +12,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class AllergyService {
     private final PatientAllergyRepository allergyRepository;
     private final PatientProfileRepository patientRepository;
 
-    public AllergyService( PatientAllergyRepository allergyRepository, PatientProfileRepository patientRepository) {
+    public AllergyService(PatientAllergyRepository allergyRepository, PatientProfileRepository patientRepository) {
         this.allergyRepository = allergyRepository;
         this.patientRepository = patientRepository;
     }
@@ -39,16 +41,34 @@ public class AllergyService {
 
     }
 
-private AllergyResponse toResponse(PatientAllergy allergy) {
-    return new AllergyResponse(
-            allergy.getId(),
-            allergy.getAllergen(),
-            allergy.getReaction(),
-            allergy.getSeverity(),
-            allergy.getStatus(),
-            allergy.getRecordedAt());
+    @Transactional(readOnly = true)
+    public List<AllergyResponse> getAllergies(Long patientId, AllergyStatus status) {
+        if (!patientRepository.existsById(patientId)) {
+            throw new PatientNotFoundException(patientId);
         }
 
+        List<PatientAllergy> allergies;
+        if (status == null) {
+            allergies = allergyRepository.findByPatientId(patientId);
+        } else {
+            allergies = allergyRepository.findByPatientIdAndStatus(patientId, status);
+        }
+
+        return allergies.stream()
+                .map(this::toResponse)
+                .toList();
     }
+
+    private AllergyResponse toResponse(PatientAllergy allergy) {
+        return new AllergyResponse(
+                allergy.getId(),
+                allergy.getAllergen(),
+                allergy.getReaction(),
+                allergy.getSeverity(),
+                allergy.getStatus(),
+                allergy.getRecordedAt());
+    }
+
+}
 
 
