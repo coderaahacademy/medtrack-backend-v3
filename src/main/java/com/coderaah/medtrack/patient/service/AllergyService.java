@@ -5,6 +5,7 @@ import com.coderaah.medtrack.patient.domain.PatientAllergy;
 import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.patient.dto.AllergyRequest;
 import com.coderaah.medtrack.patient.dto.AllergyResponse;
+import com.coderaah.medtrack.patient.exception.AllergyNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientAllergyRepository;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
@@ -57,6 +58,19 @@ public class AllergyService {
         return allergies.stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional
+    public AllergyResponse updateAllergy(Long patientId, Long allergyId, AllergyRequest request) {
+        PatientAllergy allergy = allergyRepository.findByIdAndPatientId(allergyId, patientId)
+                .orElseThrow(() -> new AllergyNotFoundException(allergyId));
+        allergy.setAllergen(request.allergen());
+        allergy.setSeverity(request.severity());
+        allergy.setReaction(request.reaction());
+        allergy.setStatus(request.status());
+
+        PatientAllergy saved = allergyRepository.save(allergy);
+        return toResponse(saved);
     }
 
     private AllergyResponse toResponse(PatientAllergy allergy) {
