@@ -11,6 +11,5 @@ import java.util.Optional;
 public interface DoctorAvailabilityRuleRepo extends JpaRepository<DoctorAvailabilityRule, Long> {
     List<DoctorAvailabilityRule> findByDoctor_IdAndActiveTrue(Long doctorId);
     Optional<DoctorAvailabilityRule> findByIdAndDoctor_Id(Long id,Long doctorId);
-    @Query("select ")
     boolean existsByDoctor_IdAndActiveTrue(Long doctorId);
 }
