@@ -25,8 +25,10 @@ public class MedicationController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MedicationResponse>> getAllMedications(){
-        return ResponseEntity.ok(medicationService.getAllMedications());
+    public ResponseEntity<List<MedicationResponse>> getAllMedications(@RequestParam(required = false) Boolean active,
+                                                                      @RequestParam (required = false) String search
+                                                                      ){
+        return ResponseEntity.ok(medicationService.getAllMedications(active,search));
     }
 
     @GetMapping("/{id}")

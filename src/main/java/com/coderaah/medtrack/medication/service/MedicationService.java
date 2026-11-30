@@ -4,17 +4,10 @@ import com.coderaah.medtrack.medication.domain.Medication;
 import com.coderaah.medtrack.medication.dto.MedicationRequest;
 import com.coderaah.medtrack.medication.dto.MedicationResponse;
 import com.coderaah.medtrack.medication.dto.MedicationStatusRequest;
+import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
 import com.coderaah.medtrack.medication.repository.MedicationRepository;
-import jakarta.persistence.metamodel.SingularAttribute;
-import jakarta.validation.constraints.NotNull;
-import org.springframework.data.jpa.domain.AbstractPersistable;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.io.Serializable;
 import java.util.List;
 
 @Service
@@ -40,19 +33,34 @@ public class MedicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<MedicationResponse> getAllMedications(){
-        return medicationRepository.findAll().stream().map(this::toResponse).toList();
+    public List<MedicationResponse> getAllMedications(Boolean active, String search){
+        List<Medication> medications;
+        if(search != null){
+            medications = medicationRepository.findByGenericNameContainingIgnoreCaseOrBrandNameContainingIgnoreCase(search, search);
+            if(active !=null){
+                medications = medications.stream().filter(m -> m.isActive() == active ).toList();
+            }
+        }
+
+        else if (active != null) {
+            medications  = medicationRepository.findByActive(active);
+        }
+        else {
+            medications = medicationRepository.findAll();
+        }
+
+        return medications.stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public MedicationResponse getMedicationById (long id){
-        Medication medication = medicationRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"medication not found"));
+        Medication medication = medicationRepository.findById(id).orElseThrow(() -> new MedicationNotFoundException(id));
         return toResponse(medication);
     }
 
     @Transactional
     public MedicationResponse updateMedication(Long id, MedicationRequest medicationRequest){
-        Medication medication = medicationRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"medication not found"));
+        Medication medication = medicationRepository.findById(id).orElseThrow(() -> new MedicationNotFoundException(id));
 
         medication.setBrandName(medicationRequest.brandName());
         medication.setGenericName(medicationRequest.genericName());
@@ -67,7 +75,7 @@ public class MedicationService {
     @Transactional
     public MedicationResponse updateMedicationStatus(Long id, MedicationStatusRequest request){
 
-        Medication medication = medicationRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"medication not found"));
+        Medication medication = medicationRepository.findById(id).orElseThrow(() -> new MedicationNotFoundException(id));
         medication.setActive(request.active());
         Medication updateMedicationStatus = medicationRepository.save(medication);
 
