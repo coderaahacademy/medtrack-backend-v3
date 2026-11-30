@@ -3,6 +3,7 @@ package com.coderaah.medtrack.medication.service;
 import com.coderaah.medtrack.medication.domain.Medication;
 import com.coderaah.medtrack.medication.dto.MedicationRequest;
 import com.coderaah.medtrack.medication.dto.MedicationResponse;
+import com.coderaah.medtrack.medication.dto.MedicationStatusRequest;
 import com.coderaah.medtrack.medication.repository.MedicationRepository;
 import jakarta.persistence.metamodel.SingularAttribute;
 import jakarta.validation.constraints.NotNull;
@@ -58,10 +59,19 @@ public class MedicationService {
         medication.setDosageForm(medicationRequest.dosageForm());
         medication.setManufacturer(medicationRequest.manufacturer());
         medication.setStrength(medicationRequest.strength());
-        medication.setManufacturer(medicationRequest.strengthUnit());
+        medication.setStrengthUnit(medicationRequest.strengthUnit());
 
         Medication updatedMedication = medicationRepository.save(medication);
         return toResponse(updatedMedication);
+    }
+    @Transactional
+    public MedicationResponse updateMedicationStatus(Long id, MedicationStatusRequest request){
+
+        Medication medication = medicationRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"medication not found"));
+        medication.setActive(request.active());
+        Medication updateMedicationStatus = medicationRepository.save(medication);
+
+        return toResponse(updateMedicationStatus);
     }
 
 
@@ -78,6 +88,7 @@ public class MedicationService {
          medication.getCreatedAt(),
          medication.getUpdatedAt());
     }
+
 
 
 
