@@ -3,6 +3,7 @@ package com.coderaah.medtrack.patient.controller;
 import com.coderaah.medtrack.patient.domain.AllergyStatus;
 import com.coderaah.medtrack.patient.dto.AllergyRequest;
 import com.coderaah.medtrack.patient.dto.AllergyResponse;
+import com.coderaah.medtrack.patient.dto.AllergyStatusRequest;
 import com.coderaah.medtrack.patient.service.AllergyService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,14 @@ public class AllergyController {
             @PathVariable Long allergyId,
             @Valid @RequestBody AllergyRequest request) {
         return ResponseEntity.ok(allergyService.updateAllergy(patientId, allergyId, request));
+    }
+
+    @PatchMapping("/{allergyId}/status")
+    public ResponseEntity<AllergyResponse> changeStatus(
+            @PathVariable Long patientId,
+            @PathVariable Long allergyId,
+            @Valid @RequestBody AllergyStatusRequest request) {
+        return ResponseEntity.ok(allergyService.changeStatus(patientId, allergyId, request));
     }
 
 
