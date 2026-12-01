@@ -6,6 +6,4 @@ import jakarta.validation.constraints.NotNull;
 public record AllergyStatusRequest(
         @NotNull(message = "Status is required")
         AllergyStatus status
-) {
-
-}
+) { }
