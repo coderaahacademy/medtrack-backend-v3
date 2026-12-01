@@ -36,4 +36,14 @@ public class AllergyController {
                 return  ResponseEntity.ok(allergyService.getAllergies(patientId, status));
             }
 
+    @PutMapping("/{allergyId}")
+    public ResponseEntity<AllergyResponse> updateAllergy(
+            @PathVariable Long patientId,
+            @PathVariable Long allergyId,
+            @Valid @RequestBody AllergyRequest request) {
+        return ResponseEntity.ok(allergyService.updateAllergy(patientId, allergyId, request));
+    }
+
+
+
 }
