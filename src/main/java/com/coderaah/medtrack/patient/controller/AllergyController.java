@@ -1,5 +1,6 @@
 package com.coderaah.medtrack.patient.controller;
 
+import com.coderaah.medtrack.patient.domain.AllergyStatus;
 import com.coderaah.medtrack.patient.dto.AllergyRequest;
 import com.coderaah.medtrack.patient.dto.AllergyResponse;
 import com.coderaah.medtrack.patient.service.AllergyService;
@@ -7,6 +8,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/patients/{patientId}/allergies")
@@ -25,4 +28,12 @@ public class AllergyController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(allergyService.createAllergy(patientId, request));
     }
+
+    @GetMapping
+    public ResponseEntity<List<AllergyResponse>> getAllergies(
+            @PathVariable Long patientId,
+            @RequestParam(required = false) AllergyStatus status) {
+                return  ResponseEntity.ok(allergyService.getAllergies(patientId, status));
+            }
+
 }
