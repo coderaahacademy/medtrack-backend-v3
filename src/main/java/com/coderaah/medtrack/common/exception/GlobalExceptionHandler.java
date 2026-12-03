@@ -1,7 +1,7 @@
 package com.coderaah.medtrack.common.exception;
-
 import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.patient.exception.AllergyNotFoundException;
+import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -129,5 +129,15 @@ public class GlobalExceptionHandler {
         body.put("details", fieldErrors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
+    @ExceptionHandler(MedicationNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleMedicationNotFound(MedicationNotFoundException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.NOT_FOUND.value());
+        body.put("error", "Medication Not Found");
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
 
 }
