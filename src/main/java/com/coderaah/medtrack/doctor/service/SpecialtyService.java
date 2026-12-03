@@ -1,6 +1,7 @@
 package com.coderaah.medtrack.doctor.service;
 
 import com.coderaah.medtrack.doctor.domain.Specialty;
+import com.coderaah.medtrack.doctor.exception.DuplicateSpecialtyException;
 import com.coderaah.medtrack.doctor.repository.SpecialtyRepository;
 import org.springframework.stereotype.Service;
 
@@ -31,15 +32,25 @@ public class SpecialtyService {
     // STEP3: do the validation
     // throw an error if the specialty code already exists in the database
    public void validateSpecialtyCode(String code){
+        // check if the specialty code is empty
+       if (code == null || code.isBlank()) {
+           throw new IllegalArgumentException("Specialty code cannot be empty");
+       }
+       // check if the specialty code is repeated
       if(isCodeTaken(code)){
-          throw new IllegalArgumentException("This specialty code already exists!");
+          throw new DuplicateSpecialtyException("This specialty code already exists!");
       }
    }
 
    // throw an error if the specialty name exists in the database
     public void validateSpecialtyName(String name){
+        // name validation to check if name is empty or null
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Specialty name cannot be empty");
+        }
+        // name validation to check if name was used before
       if(isNameTaken(name)){
-          throw new IllegalArgumentException("This specialty name already exists!");
+          throw new DuplicateSpecialtyException("This specialty name already exists!");
       }
     }
     //-----------------------------------------------------------------------------------------

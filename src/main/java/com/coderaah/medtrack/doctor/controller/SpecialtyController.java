@@ -2,11 +2,11 @@ package com.coderaah.medtrack.doctor.controller;
 
 import com.coderaah.medtrack.doctor.domain.Specialty;
 import com.coderaah.medtrack.doctor.service.SpecialtyService;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 import com.coderaah.medtrack.doctor.dto.CreateSpecialtyRequest;
-import org.springframework.web.bind.annotation.RequestBody;
+import java.util.List;
 
 
 @RestController
@@ -20,8 +20,14 @@ public class SpecialtyController {
     }
 
     @PostMapping
-    public Specialty createSpecialty(@RequestBody CreateSpecialtyRequest request) {
+    @ResponseStatus(HttpStatus.CREATED)
+    public Specialty createSpecialty(@Valid @RequestBody CreateSpecialtyRequest request) {
           Specialty specialty = new Specialty(request.getCode(), request.getName());
         return specialtyService.createSpecialty(specialty);
+    }
+
+    @GetMapping
+    public List<Specialty>getAllSpecialties() {
+        return specialtyService.getAllSpecialties();
     }
 }
