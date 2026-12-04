@@ -14,4 +14,7 @@ public interface DoctorSpecialtyRepository extends JpaRepository<DoctorSpecialty
 
     // Find all specialties assigned to a specific doctor.
     List<DoctorSpecialty> findByDoctorId(Long doctorId);
+
+    // Check if the doctor already has a primary specialty.
+    boolean existsByDoctorIdAndPrimarySpecialtyTrue(Long doctorId);
 }
