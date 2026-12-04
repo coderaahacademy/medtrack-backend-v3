@@ -3,6 +3,8 @@ package com.coderaah.medtrack.common.exception;
 import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
+import com.coderaah.medtrack.pharmacy.exception.PharmacyAlreadyExistsException;
+import com.coderaah.medtrack.pharmacy.exception.PharmacyNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -129,5 +131,29 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 
+    // PHARMACY NOT FOUND
+    @ExceptionHandler(PharmacyNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handlePharmacyNotFound(
+            PharmacyNotFoundException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.NOT_FOUND.value());
+        body.put("error", "Pharmacy Not Found");
+        body.put("message", ex.getMessage());
 
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    // PHARMACY ALREADY EXISTS
+    @ExceptionHandler(PharmacyAlreadyExistsException.class)
+    public ResponseEntity<Map<String, Object>> handlePharmacyAlreadyExists(
+            PharmacyAlreadyExistsException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.CONFLICT.value());
+        body.put("error", "Pharmacy Already Exists");
+        body.put("message", ex.getMessage());
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
 }
