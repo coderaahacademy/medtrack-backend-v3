@@ -23,7 +23,6 @@ public class DoctorSpecialtyService {
     private final SpecialtyRepository specialtyRepository;
 
 
-
     // Constructor Injection:
     // Spring provides the repository when creating this service.
     public DoctorSpecialtyService(
@@ -110,7 +109,7 @@ public class DoctorSpecialtyService {
     public List<DoctorSpecialty> getDoctorSpecialties(Long doctorId){
         // first check if the doctor exists
         findDoctorById(doctorId);
-        //retrieve all specialties assigned to a doctor
+        //Ask the service to retrieve the doctor's specialties.
         return doctorSpecialtyRepository.findByDoctorId(doctorId);
     }
     }
