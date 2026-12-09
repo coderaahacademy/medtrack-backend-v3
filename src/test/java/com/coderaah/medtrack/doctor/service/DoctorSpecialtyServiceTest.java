@@ -361,4 +361,72 @@ void shouldNotSaveSecondPrimarySpecialty() {
     verify(doctorSpecialtyRepository, never())
             .save(any(DoctorSpecialty.class));
 }
+
+//------------------------------------------------------
+    //testing remove doctor specialty
+@Test
+void shouldRemoveDoctorSpecialty() {
+    // STEP 1: Arrange => Create a doctor.
+    DoctorProfile doctor = new DoctorProfile();
+    doctor.setId(8L);
+
+    // STEP 2: Create a specialty assignment.
+    DoctorSpecialty assignment = new DoctorSpecialty();
+    assignment.setId(10L);
+    assignment.setDoctor(doctor);
+
+    // STEP 3: Mock the repository response.
+    when(doctorSpecialtyRepository.findById(10L))
+            .thenReturn(Optional.of(assignment));
+
+    // ACT: Call the service method.
+    doctorSpecialtyService.removeDoctorSpecialty(8L, 10L);
+
+    // assert: verify that assignment was deleted
+    verify(doctorSpecialtyRepository).delete(assignment);
+}
+//----------------------------------------------------------------------------
+    // test when the relationship does not exist
+        @Test
+        void shouldRejectRemovalWhenAssignmentNotFound() {
+            when(doctorSpecialtyRepository.findById(99L))
+                    .thenReturn(Optional.empty());
+
+            // ACT & ASSERT: Verify that removing a missing assignment throws an exception.
+            assertThrows(IllegalArgumentException.class, () -> {
+                doctorSpecialtyService.removeDoctorSpecialty(5L, 99L);
+
+                // ASSERT: Check that the repository's delete was never called.
+                verify(doctorSpecialtyRepository, never())
+                        .delete(any(DoctorSpecialty.class));
+
+            });
+
+        }
+//        ----------------------------------------------------
+    //test rejection when specialty assignment belong to another doctor
+    @Test
+    void shouldRejectRemovalWhenSpecialtyBelongsToAnotherDoctor(){
+        // arrange: create a doctor with id 5
+        DoctorProfile doctor = new DoctorProfile();
+        doctor.setId(5L);
+
+        // Create assignment 10 belonging to doctor 5.
+        DoctorSpecialty assignment = new DoctorSpecialty();
+        assignment.setId(10L);
+        assignment.setDoctor(doctor);
+
+        // Mock the repository response.
+        when(doctorSpecialtyRepository.findById(10L))
+                .thenReturn(Optional.of(assignment));
+
+        // ACT & ASSERT: Doctor 8 tries to remove doctor 5's assignment.
+        assertThrows(IllegalArgumentException.class, () -> {
+            doctorSpecialtyService.removeDoctorSpecialty(8L, 10L);
+        });
+
+        // ASSERT: Verify that nothing was deleted.
+        verify(doctorSpecialtyRepository, never())
+                .delete(any(DoctorSpecialty.class));
+    }
 }

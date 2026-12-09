@@ -112,6 +112,26 @@ public class DoctorSpecialtyService {
         //Ask the service to retrieve the doctor's specialties.
         return doctorSpecialtyRepository.findByDoctorId(doctorId);
     }
+
+    //---------------------------------------------------------
+    // remove a specialty from doctor assignments
+    public void removeDoctorSpecialty( Long doctorId, Long assignmentId) {
+        // STEP 1: Find the assignment by its ID.
+        // Throw an exception if the assignment does not exist.
+        DoctorSpecialty assignment = doctorSpecialtyRepository.findById(assignmentId)
+                .orElseThrow(() -> new IllegalArgumentException(" Doctor specialty assignment not found with ID: " + assignmentId));
+
+        // STEP 2: Verify that the assignment belongs to this doctor.
+        if(!assignment.getDoctor().getId().equals(doctorId)){
+            throw new IllegalArgumentException("Doctor specialty assignment not found with ID: " + assignmentId);
+        }
+
+        // STEP 3: Delete the doctor-specialty assignment.
+        // This removes the relationship, not the doctor or specialty.
+        doctorSpecialtyRepository.delete(assignment);
+
+
+    }
     }
 
 

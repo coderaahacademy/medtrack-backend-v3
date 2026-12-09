@@ -1,12 +1,11 @@
 package com.coderaah.medtrack.doctor.controller;
-
+import org.springframework.web.bind.annotation.DeleteMapping;
 import com.coderaah.medtrack.doctor.domain.DoctorSpecialty;
 import com.coderaah.medtrack.doctor.dto.AssignDoctorSpecialtyRequest;
 import com.coderaah.medtrack.doctor.dto.DoctorSpecialtyResponse;
 import com.coderaah.medtrack.doctor.service.DoctorSpecialtyService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
 @RestController
@@ -59,5 +58,15 @@ public class DoctorSpecialtyController {
                         assignment.isPrimarySpecialty()
                 ))
                 .toList();
+    }
+
+    //-------------------------------------------------------------------------
+    // Remove an existing specialty assignment from a doctor.
+    @DeleteMapping("/{assignmentId}")
+    public void deleteDoctorSpecialty(
+            @PathVariable Long assignmentId,
+            @PathVariable Long doctorId) {
+        // Ask the service to remove the assignment by its ID.
+        doctorSpecialtyService.removeDoctorSpecialty(doctorId, assignmentId);
     }
 }
