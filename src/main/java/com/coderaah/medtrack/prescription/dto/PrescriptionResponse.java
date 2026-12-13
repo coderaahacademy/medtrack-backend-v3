@@ -3,6 +3,7 @@ package com.coderaah.medtrack.prescription.dto;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record PrescriptionResponse(
         Long id,
@@ -10,6 +11,7 @@ public record PrescriptionResponse(
         PrescriptionStatus status,
         String notes,
         LocalDateTime issuedAt,
-        LocalDate expiresAt
+        LocalDate expiresAt,
+        List<PrescriptionItemResponse> items
 ) {
 }
