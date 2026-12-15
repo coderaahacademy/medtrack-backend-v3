@@ -1,0 +1,77 @@
+package com.coderaah.medtrack.doctor.service;
+import com.coderaah.medtrack.doctor.domain.DoctorProfile;
+import com.coderaah.medtrack.doctor.domain.DoctorRelationshipType;
+import com.coderaah.medtrack.doctor.domain.PatientDoctorRelationship;
+import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
+import com.coderaah.medtrack.doctor.repository.PatientDoctorRelationshipRepository;
+import com.coderaah.medtrack.patient.domain.PatientProfile;
+import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
+import org.springframework.stereotype.Service;
+import java.time.LocalDateTime;
+
+@Service
+public class PatientDoctorRelationshipService {
+    private final PatientDoctorRelationshipRepository relationshipRepository;
+    private final DoctorProfileRepository doctorProfileRepository;
+    private final PatientProfileRepository patientProfileRepository;
+
+    public PatientDoctorRelationshipService(PatientDoctorRelationshipRepository relationshipRepository,
+                                            DoctorProfileRepository doctorProfileRepository,
+                                            PatientProfileRepository patientProfileRepository) {
+        this.relationshipRepository = relationshipRepository;
+        this.doctorProfileRepository = doctorProfileRepository;
+        this.patientProfileRepository = patientProfileRepository;
+    }
+
+    // first method
+    public PatientDoctorRelationship assignDoctorToPatient(
+            Long patientId,
+            Long doctorId,
+            DoctorRelationshipType relationshipType) {
+
+        //validate relationship type
+        if(relationshipType == null){
+            throw new IllegalArgumentException("Relationship type is required");
+        }
+        // validate patientId
+        if(patientId == null){
+            throw new IllegalArgumentException("Patient id required");
+        }
+
+        // validate doctorId
+        if(doctorId == null){
+            throw new IllegalArgumentException("Doctor id is required");
+        }
+        //step1: check patient existence
+        PatientProfile patient = patientProfileRepository.findById(patientId)
+                .orElseThrow(() -> new IllegalArgumentException("Patient Not Found"));
+        // step2: check doctor existence
+        DoctorProfile doctor = doctorProfileRepository.findById(doctorId)
+                .orElseThrow(()-> new IllegalArgumentException("Doctor Not Found"));
+
+        // step3: check if the relation between patient and doctor is family type
+        if(relationshipType == DoctorRelationshipType.FAMILY_DOCTOR){
+            boolean hasFamilyDoctor = relationshipRepository.existsByPatientIdAndRelationshipTypeAndActiveTrue(
+                    patientId,
+                    DoctorRelationshipType.FAMILY_DOCTOR
+            );
+
+            // Step 4: Prevent assigning a second active family doctor
+            if (hasFamilyDoctor) {
+                throw new IllegalArgumentException(
+                        "Patient already has an active family doctor"
+                );
+            }
+        }
+        // step5: Create a new relationship
+        PatientDoctorRelationship relationship =
+                new PatientDoctorRelationship(
+                        patient,
+                        doctor,
+                        relationshipType,
+                        LocalDateTime.now()
+                        );
+        // step 6: Save the relationship
+        return relationshipRepository.save(relationship);
+    }
+}
