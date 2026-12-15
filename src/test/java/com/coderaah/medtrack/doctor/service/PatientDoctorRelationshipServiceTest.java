@@ -1,0 +1,358 @@
+package com.coderaah.medtrack.doctor.service;
+
+import com.coderaah.medtrack.doctor.domain.DoctorProfile;
+import com.coderaah.medtrack.doctor.domain.DoctorRelationshipType;
+import com.coderaah.medtrack.doctor.domain.PatientDoctorRelationship;
+import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
+import com.coderaah.medtrack.doctor.repository.PatientDoctorRelationshipRepository;
+import com.coderaah.medtrack.patient.domain.PatientProfile;
+import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.Mockito.*;
+import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.when;
+
+
+@ExtendWith(MockitoExtension.class)
+public class PatientDoctorRelationshipServiceTest {
+
+    //Mock repository
+    @Mock
+    private PatientDoctorRelationshipRepository relationshipRepository;
+
+    @Mock
+    private DoctorProfileRepository doctorProfileRepository;
+
+    @Mock
+    private PatientProfileRepository patientProfileRepository;
+
+    //service under test
+    @InjectMocks
+    private PatientDoctorRelationshipService patientDoctorRelationshipService;
+
+
+    // Test 1 : successfull assignment of a doctor to a patient
+    @Test
+    void shouldAssignDoctorToPatientSuccessfully() {
+        // step1 : arrange
+        Long patientId = 1L;
+        Long doctorId = 2L;
+        DoctorRelationshipType relationshipType =
+                DoctorRelationshipType.FAMILY_DOCTOR;
+
+        // create a patient object
+        PatientProfile patient = new PatientProfile();
+        // create a doctor object
+        DoctorProfile doctor = new DoctorProfile();
+
+        // simulate finding the patient
+        when(patientProfileRepository.findById(patientId))
+                .thenReturn(Optional.of(patient));
+// simulate finding the doctor
+        when(doctorProfileRepository.findById(doctorId))
+                .thenReturn(Optional.of(doctor));
+
+        // when patient does not have an active family doctor
+        when(relationshipRepository.existsByPatientIdAndRelationshipTypeAndActiveTrue(patientId, relationshipType))
+        .thenReturn(false);
+
+      // simulate saving the relationship
+        when(relationshipRepository.save(
+                any(PatientDoctorRelationship.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // 2 act: execute the service method
+        PatientDoctorRelationship result =
+                patientDoctorRelationshipService.assignDoctorToPatient(
+                        patientId,
+                        doctorId,
+                        relationshipType
+                );
+
+        // 3: Assert : verify the result
+        assertNotNull(result);
+        assertSame(patient, result.getPatient());
+        assertSame(doctor, result.getDoctor());
+        assertEquals(relationshipType,result.getRelationshipType());
+        assertTrue(result.isActive());
+        assertNotNull(result.getStartedAt());
+        assertNull(result.getEndedAt());
+
+
+        // verify that save was called exactly once
+        verify(relationshipRepository, times(1))
+                .save(result);
+    }
+
+//    ------------------------------------------------------------------
+    //test 2 : patient not found
+    @Test
+    void shouldThrowExceptionWhenPatientNotFound(){
+        //arrange
+        Long patientId = 1L;
+        Long doctorId = 2L;
+        DoctorRelationshipType relationshipType =
+                DoctorRelationshipType.FAMILY_DOCTOR;
+
+        // simulate patient not found
+        when(patientProfileRepository.findById(patientId))
+                .thenReturn(Optional.empty());
+
+        //2. act & assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService.assignDoctorToPatient(
+                        patientId,
+                        doctorId,
+                        relationshipType
+                )
+        );
+        // verify exception message
+        assertEquals("Patient Not Found", exception.getMessage());
+
+        // verify that no relationship was saved
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+    }
+
+//    ----------------------------------------------------------------
+    //test 3 : doctor not found
+    @Test
+    void shouldThrowExceptionWhenDoctorNotFound(){
+        //arrange
+        Long patientId = 1L;
+        Long doctorId = 2L;
+        DoctorRelationshipType relationshipType =
+                DoctorRelationshipType.FAMILY_DOCTOR;
+
+        PatientProfile patient = new PatientProfile();
+
+        // simulate patient found
+        when(patientProfileRepository.findById(patientId))
+                .thenReturn(Optional.of(patient));
+
+        // simulate doctor not found
+        when(doctorProfileRepository.findById(doctorId))
+                .thenReturn(Optional.empty());
+
+        //2. act & assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService.assignDoctorToPatient(
+                        patientId,
+                        doctorId,
+                        relationshipType
+                )
+        );
+        // verify exception message
+        assertEquals("Doctor Not Found", exception.getMessage());
+
+        // Verify that no relationship was saved
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+    }
+
+//    -----------------------------------------------------------------
+//    test4 : patient already has a family doctor
+    @Test
+   void shouldRejectSecondActiveFamilyDoctor(){
+        //1 arrange
+        Long patientId = 1L;
+        Long doctorId = 2L;
+        DoctorRelationshipType relationshipType =
+                DoctorRelationshipType.FAMILY_DOCTOR;
+
+        PatientProfile patient = new PatientProfile();
+        DoctorProfile doctor = new DoctorProfile();
+
+        // Simulate patient found
+        when(patientProfileRepository.findById(patientId))
+                .thenReturn(Optional.of(patient));
+
+        // Simulate doctor found
+        when(doctorProfileRepository.findById(doctorId))
+                .thenReturn(Optional.of(doctor));
+        // Patient already has an active family doctor
+        when(relationshipRepository
+                .existsByPatientIdAndRelationshipTypeAndActiveTrue(
+                        patientId, relationshipType))
+                .thenReturn(true);
+
+        //2. act & assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService.assignDoctorToPatient(
+                        patientId,
+                        doctorId,
+                        relationshipType
+                )
+        );
+        // verify exception message
+        assertEquals("Patient already has an active family doctor", exception.getMessage());
+
+        //verify that no relationship was saved
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+    }
+
+//    ----------------------------------------------------
+    //test 5: allow Specialist assignment
+    @Test
+    void shouldAllowSpecialistAssignment(){
+        Long patientId = 1L;
+        Long doctorId = 2L;
+
+        DoctorRelationshipType relationshipType =
+                DoctorRelationshipType.SPECIALIST;
+
+        PatientProfile patient = new PatientProfile();
+        DoctorProfile doctor = new DoctorProfile();
+
+        // Simulate patient found
+        when(patientProfileRepository.findById(patientId))
+                .thenReturn(Optional.of(patient));
+
+        // Simulate doctor found
+        when(doctorProfileRepository.findById(doctorId))
+                .thenReturn(Optional.of(doctor));
+
+        // Simulate saving the relationship
+        when(relationshipRepository.save(
+                any(PatientDoctorRelationship.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // 2. Act
+        PatientDoctorRelationship result =
+                patientDoctorRelationshipService.assignDoctorToPatient(
+                        patientId,
+                        doctorId,
+                        relationshipType
+                );
+
+        // 3. Assert
+        assertNotNull(result);
+        assertSame(patient, result.getPatient());
+        assertSame(doctor, result.getDoctor());
+        assertEquals(relationshipType, result.getRelationshipType());
+        assertTrue(result.isActive());
+
+        // Verify that the family doctor check was skipped
+        verify(relationshipRepository, never())
+                .existsByPatientIdAndRelationshipTypeAndActiveTrue(
+                        anyLong(),
+                        any(DoctorRelationshipType.class)
+                );
+
+        // Verify that the relationship was saved
+        verify(relationshipRepository, times(1))
+                .save(result);
+
+    }
+
+//    -----------------------------------------------------------
+//    test 6:  Null Relationship Type
+@Test
+void shouldThrowExceptionWhenRelationshipTypeIsNull() {
+
+    // 1. Arrange
+    Long patientId = 1L;
+    Long doctorId = 2L;
+    DoctorRelationshipType relationshipType = null;
+
+    // 2. Act & Assert
+    IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> patientDoctorRelationshipService
+                    .assignDoctorToPatient(
+                            patientId,
+                            doctorId,
+                            relationshipType
+                    )
+    );
+
+    // Verify the exception message
+    assertEquals(
+            "Relationship type is required",
+            exception.getMessage()
+    );
+
+    // Verify that no relationship was saved
+    verify(relationshipRepository, never())
+            .save(any(PatientDoctorRelationship.class));
+}
+
+//----------------------------------------------------------------
+//    test 7: Null Patient Id
+@Test
+void shouldThrowExceptionWhenPatientIdIsNull() {
+
+    // 1. Arrange
+    Long patientId = null;
+    Long doctorId = 2L;
+
+    DoctorRelationshipType relationshipType =
+            DoctorRelationshipType.FAMILY_DOCTOR;
+
+    // 2. Act & Assert
+    IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> patientDoctorRelationshipService
+                    .assignDoctorToPatient(
+                            patientId,
+                            doctorId,
+                            relationshipType
+                    )
+    );
+
+    // Verify the exception message
+    assertEquals(
+            "Patient ID is required",
+            exception.getMessage()
+    );
+
+    // Verify that no relationship was saved
+    verify(relationshipRepository, never())
+            .save(any(PatientDoctorRelationship.class));
+}
+
+//---------------------------------------------------------------------------
+//    test 8: Null Doctor ID
+@Test
+void shouldThrowExceptionWhenDoctorIdIsNull() {
+
+    // 1. Arrange
+    Long patientId = 1L;
+    Long doctorId = null;
+
+    DoctorRelationshipType relationshipType =
+            DoctorRelationshipType.FAMILY_DOCTOR;
+
+    // 2. Act & Assert
+    IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> patientDoctorRelationshipService
+                    .assignDoctorToPatient(
+                            patientId,
+                            doctorId,
+                            relationshipType
+                    )
+    );
+
+    // Verify the exception message
+    assertEquals(
+            "Doctor ID is required",
+            exception.getMessage()
+    );
+
+    // Verify that no relationship was saved
+    verify(relationshipRepository, never())
+            .save(any(PatientDoctorRelationship.class));
+}
+}

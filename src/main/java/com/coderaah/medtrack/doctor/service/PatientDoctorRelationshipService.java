@@ -35,12 +35,12 @@ public class PatientDoctorRelationshipService {
         }
         // validate patientId
         if(patientId == null){
-            throw new IllegalArgumentException("Patient id required");
+            throw new IllegalArgumentException("Patient ID is required");
         }
 
         // validate doctorId
         if(doctorId == null){
-            throw new IllegalArgumentException("Doctor id is required");
+            throw new IllegalArgumentException("Doctor ID is required");
         }
         //step1: check patient existence
         PatientProfile patient = patientProfileRepository.findById(patientId)
