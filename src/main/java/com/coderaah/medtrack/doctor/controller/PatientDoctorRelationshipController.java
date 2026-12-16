@@ -62,4 +62,25 @@ public class PatientDoctorRelationshipController {
                 ))
                 .toList();
     }
+
+    //-------------------------------------------------------------------
+    // third method: retrieve all patients of a doctor
+    @GetMapping("/doctors/{doctorId}/patients")
+    public List<PatientDoctorRelationshipResponse> getPatientsOfDoctor(@PathVariable Long doctorId){
+        // call the Service to retrieve doctor-patient relationships
+        List<PatientDoctorRelationship> relationships = relationshipService.getPatientsOfDoctor(doctorId);
+        // Convert entities to response DTOs
+        return relationships.stream()
+                .map(relationship -> new PatientDoctorRelationshipResponse(
+                        relationship.getId(),
+                        relationship.getPatient().getId(),
+                        relationship.getDoctor().getId(),
+                        relationship.getRelationshipType(),
+                        relationship.isActive(),
+                        relationship.getStartedAt(),
+                        relationship.getEndedAt()
+                ))
+                .toList();
+
+    }
 }

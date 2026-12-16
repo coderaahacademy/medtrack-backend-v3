@@ -92,4 +92,19 @@ public class PatientDoctorRelationshipService {
         // third :retrieve patient-doctor relationship
         return relationshipRepository.findByPatientId(patientId);
     }
+
+    //--------------------------------------------------------------------------
+    // third method: retrieve all patients of a doctor
+    public List<PatientDoctorRelationship> getPatientsOfDoctor(Long doctorId){
+        // first validate the doctorId
+        if(doctorId == null){
+            throw new IllegalArgumentException("Doctor ID is required");
+        }
+        // second check if the doctor exists
+        if(!doctorProfileRepository.existsById(doctorId)){
+            throw new IllegalArgumentException("Doctor Not Found");
+        }
+        // third :retrieve doctor-patient relationship
+        return relationshipRepository.findByDoctorId(doctorId);
+    }
 }

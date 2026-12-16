@@ -450,4 +450,130 @@ void shouldThrowExceptionWhenDoctorIdIsNull() {
 
       verifyNoInteractions(patientProfileRepository, relationshipRepository);
     }
+
+//    -----------------------------------------------------------------------------------
+    //tests related to retrieving patients of a doctor
+// Test 1: Successfully retrieve all patients of a doctor
+@Test
+void shouldReturnPatientsOfDoctor() {
+
+    // Arrange
+    Long doctorId = 1L;
+
+    PatientDoctorRelationship relationship1 =
+            new PatientDoctorRelationship();
+
+    PatientDoctorRelationship relationship2 =
+            new PatientDoctorRelationship();
+
+    List<PatientDoctorRelationship> expectedRelationships =
+            List.of(relationship1, relationship2);
+
+    when(doctorProfileRepository.existsById(doctorId))
+            .thenReturn(true);
+
+    when(relationshipRepository.findByDoctorId(doctorId))
+            .thenReturn(expectedRelationships);
+
+    // Act
+    List<PatientDoctorRelationship> result =
+            patientDoctorRelationshipService
+                    .getPatientsOfDoctor(doctorId);
+
+    // Assert
+    assertNotNull(result);
+    assertEquals(2, result.size());
+    assertSame(relationship1, result.get(0));
+    assertSame(relationship2, result.get(1));
+
+    // Verify
+    verify(doctorProfileRepository, times(1))
+            .existsById(doctorId);
+
+    verify(relationshipRepository, times(1))
+            .findByDoctorId(doctorId);
+}
+
+
+    // Test 2: Doctor exists but has no patients
+    @Test
+    void shouldReturnEmptyListWhenDoctorHasNoPatients() {
+
+        // Arrange
+        Long doctorId = 1L;
+
+        when(doctorProfileRepository.existsById(doctorId))
+                .thenReturn(true);
+
+        when(relationshipRepository.findByDoctorId(doctorId))
+                .thenReturn(List.of());
+
+        // Act
+        List<PatientDoctorRelationship> result =
+                patientDoctorRelationshipService
+                        .getPatientsOfDoctor(doctorId);
+
+        // Assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        // Verify
+        verify(doctorProfileRepository, times(1))
+                .existsById(doctorId);
+
+        verify(relationshipRepository, times(1))
+                .findByDoctorId(doctorId);
+    }
+
+
+    // Test 3: Doctor does not exist
+    @Test
+    void shouldThrowExceptionWhenGettingPatientsOfNonexistentDoctor() {
+
+        // Arrange
+        Long doctorId = 1L;
+
+        when(doctorProfileRepository.existsById(doctorId))
+                .thenReturn(false);
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService
+                        .getPatientsOfDoctor(doctorId)
+        );
+
+        assertEquals("Doctor Not Found", exception.getMessage());
+
+        // Verify
+        verify(doctorProfileRepository, times(1))
+                .existsById(doctorId);
+
+        verify(relationshipRepository, never())
+                .findByDoctorId(doctorId);
+    }
+
+
+    // Test 4: Doctor ID is null
+    @Test
+    void shouldThrowExceptionWhenGettingPatientsWithNullDoctorId() {
+
+        // Arrange
+        Long doctorId = null;
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService
+                        .getPatientsOfDoctor(doctorId)
+        );
+
+        assertEquals("Doctor ID is required", exception.getMessage());
+
+        // Verify
+        verifyNoInteractions(
+                doctorProfileRepository,
+                relationshipRepository
+        );
+    }
 }
