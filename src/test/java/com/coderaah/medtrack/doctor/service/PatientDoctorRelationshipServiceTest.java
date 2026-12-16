@@ -13,6 +13,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import static org.mockito.Mockito.*;
+
+import java.util.List;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -355,4 +357,97 @@ void shouldThrowExceptionWhenDoctorIdIsNull() {
     verify(relationshipRepository, never())
             .save(any(PatientDoctorRelationship.class));
 }
+
+//---------------------------------------------------------------------------------
+    //tests related to retrieving all doctors of a patient
+    // test 1: return all doctors of a patient successfully
+    @Test
+    void shouldReturnDoctorsOfPatient(){
+        // step1: arrange
+        Long patientId = 1L;
+        PatientDoctorRelationship relationship1 = new PatientDoctorRelationship();
+        PatientDoctorRelationship relationship2 = new PatientDoctorRelationship();
+        // create a list including the two objects
+        List<PatientDoctorRelationship> expectedRelationships = List.of(relationship1, relationship2);
+
+        when(patientProfileRepository.existsById(patientId))
+                .thenReturn(true); // we test that the patient exists
+        when(relationshipRepository.findByPatientId(patientId))
+                .thenReturn(expectedRelationships);
+
+        // step2: act
+        List<PatientDoctorRelationship> result = patientDoctorRelationshipService.getDoctorsOfPatient(patientId);
+
+        // step3: assert
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertSame(relationship1, result.get(0));
+        assertSame(relationship2, result.get(1));
+
+        verify(patientProfileRepository,times(1))
+                .existsById(patientId);
+        verify(relationshipRepository,times(1))
+                .findByPatientId(patientId);
+
+    }
+    // test 2: should return an empty list
+    @Test
+    void shouldReturnEmptyListWhenPatientHasNoDoctors(){
+        // step1: arrange
+        Long patientId = 1L;
+        when(patientProfileRepository.existsById(patientId))
+                .thenReturn(true); // we test that the patient exists
+        when(relationshipRepository.findByPatientId(patientId))
+                .thenReturn(List.of());
+
+        // step2: act
+        List<PatientDoctorRelationship> result =
+                patientDoctorRelationshipService.getDoctorsOfPatient(patientId);
+
+        // step3: assert
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(patientProfileRepository,times(1))
+                .existsById(patientId);
+        verify(relationshipRepository,times(1))
+                .findByPatientId(patientId);
+    }
+
+    // test 3: patient does not exist in the database
+    @Test
+    void shouldThroeExceptionWhenPatientDoesNotExist(){
+        //arrange
+        Long patientId = 1L;
+        when(patientProfileRepository.existsById(patientId))
+                .thenReturn(false);
+
+        //act & assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService.getDoctorsOfPatient(patientId)
+        );
+        assertEquals("Patient Not Found", exception.getMessage());
+
+        verify(patientProfileRepository, times(1))
+                .existsById(patientId);
+        verify(relationshipRepository, never())
+                .findByPatientId(patientId);
+    }
+
+    //test 4: patient ID is Null
+    @Test
+    void shouldThrowExceptionWhenGettingDoctorWithNullPatientId(){
+      //arrange
+        Long patientId = null;
+
+      //act & assert
+      IllegalArgumentException exception = assertThrows(
+              IllegalArgumentException.class,
+              ()-> patientDoctorRelationshipService.getDoctorsOfPatient(patientId)
+      );
+      assertEquals("Patient ID is required", exception.getMessage());
+
+      verifyNoInteractions(patientProfileRepository, relationshipRepository);
+    }
 }

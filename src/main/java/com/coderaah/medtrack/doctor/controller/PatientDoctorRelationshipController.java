@@ -6,6 +6,8 @@ import com.coderaah.medtrack.doctor.service.PatientDoctorRelationshipService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api")
 public class PatientDoctorRelationshipController {
@@ -39,5 +41,25 @@ public class PatientDoctorRelationshipController {
                 relationship.getStartedAt(),
                 relationship.getEndedAt()
         );
+    }
+    //-----------------------------------------------------------------
+    // second method: retrieve doctors of a patient
+    @GetMapping("/patients/{patientId}/doctors")
+    public List<PatientDoctorRelationshipResponse> getDoctorsOfPatient(@PathVariable Long patientId){
+        // call the Service to retrieve patient-doctor relationships
+        List<PatientDoctorRelationship> relationships = relationshipService.getDoctorsOfPatient(patientId);
+
+        // convert entity to response DTOs
+        return relationships.stream()
+                .map(relationship -> new PatientDoctorRelationshipResponse(
+                        relationship.getId(),
+                        relationship.getPatient().getId(),
+                        relationship.getDoctor().getId(),
+                        relationship.getRelationshipType(),
+                        relationship.isActive(),
+                        relationship.getStartedAt(),
+                        relationship.getEndedAt()
+                ))
+                .toList();
     }
 }

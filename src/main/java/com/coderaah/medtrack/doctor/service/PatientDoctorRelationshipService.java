@@ -8,6 +8,7 @@ import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class PatientDoctorRelationshipService {
@@ -73,5 +74,22 @@ public class PatientDoctorRelationshipService {
                         );
         // step 6: Save the relationship
         return relationshipRepository.save(relationship);
+    }
+
+    // -------------------------------------------------------------------------
+    // second method : retrieve all doctors of a patient
+    public List<PatientDoctorRelationship> getDoctorsOfPatient(Long patientId){
+
+        // first validate the patientId
+        if(patientId == null){
+            throw new IllegalArgumentException("Patient ID is required");
+        }
+
+        // second check if the patient exists
+        if(!patientProfileRepository.existsById(patientId)){
+            throw new IllegalArgumentException("Patient Not Found");
+        }
+        // third :retrieve patient-doctor relationship
+        return relationshipRepository.findByPatientId(patientId);
     }
 }
