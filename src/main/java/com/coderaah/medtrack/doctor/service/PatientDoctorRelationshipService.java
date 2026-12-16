@@ -107,4 +107,26 @@ public class PatientDoctorRelationshipService {
         // third :retrieve doctor-patient relationship
         return relationshipRepository.findByDoctorId(doctorId);
     }
+
+    //-------------------------------------------------------------------------------
+    // fourth method: end patient-doctor relationship
+    public PatientDoctorRelationship endPatientDoctorRelationship(Long relationshipId){
+        // validate relationship ID
+        if(relationshipId == null){
+            throw new IllegalArgumentException("Relationship ID is required");
+        }
+        // check if the relationship exists
+        PatientDoctorRelationship relationship = relationshipRepository.findById(relationshipId)
+                .orElseThrow(() -> new IllegalArgumentException("Relationship Not Found"));
+        // check if the relationship is active
+        if(!relationship.isActive()){
+            throw new IllegalArgumentException("Relationship is already ended");
+        }
+        // end the relationship
+        relationship.setActive(false);
+        //record the end date and time
+        relationship.setEndedAt(LocalDateTime.now());
+        // save and return the updated relationship
+        return relationshipRepository.save(relationship);
+    }
 }

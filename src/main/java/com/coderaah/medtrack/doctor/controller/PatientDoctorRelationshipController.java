@@ -83,4 +83,23 @@ public class PatientDoctorRelationshipController {
                 .toList();
 
     }
+    //-------------------------------------------------------------------------
+    // fourth method: end the relationship between patient and doctor
+    @PatchMapping("/patient-doctor-relationships/{id}/end")
+    public PatientDoctorRelationshipResponse endRelationship(@PathVariable Long id){
+        // call the service to end the relationship
+        PatientDoctorRelationship relationship = relationshipService.endPatientDoctorRelationship(id);
+
+        // convert entity to response DTO
+        return new PatientDoctorRelationshipResponse(
+                relationship.getId(),
+                relationship.getPatient().getId(),
+                relationship.getDoctor().getId(),
+                relationship.getRelationshipType(),
+                relationship.isActive(),
+                relationship.getStartedAt(),
+                relationship.getEndedAt()
+
+        );
+    }
 }

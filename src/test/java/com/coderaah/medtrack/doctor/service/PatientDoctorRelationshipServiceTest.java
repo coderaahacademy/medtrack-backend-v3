@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import static org.mockito.Mockito.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
@@ -575,5 +576,120 @@ void shouldReturnPatientsOfDoctor() {
                 doctorProfileRepository,
                 relationshipRepository
         );
+    }
+
+    //------------------------------------------------------------------
+    // tests ending the patient-doctor relationship
+    @Test
+    void shouldSuccessfullyEndRelationship() {
+
+        // Arrange
+        Long relationshipId = 1L;
+        PatientDoctorRelationship relationship = new PatientDoctorRelationship();
+        relationship.setActive(true);
+
+        when(relationshipRepository.findById(relationshipId))
+                .thenReturn(Optional.of(relationship));
+
+        when(relationshipRepository.save(relationship))
+                .thenReturn(relationship);
+
+       // act
+        PatientDoctorRelationship result = patientDoctorRelationshipService.endPatientDoctorRelationship(relationshipId);
+
+
+        //assert
+        assertNotNull(result);
+        assertSame(relationship, result);
+        assertFalse(result.isActive());
+        assertNotNull(result.getEndedAt());
+
+        // verify
+        verify(relationshipRepository, times(1))
+                .findById(relationshipId);
+        verify(relationshipRepository, times(1))
+                .save(relationship);
+        verify(relationshipRepository, never())
+                .delete(any(PatientDoctorRelationship.class));
+
+        verify(relationshipRepository, never())
+                .deleteById(anyLong());
+
+        }
+
+    // test2: there is no relationship
+    @Test
+    void shouldThrowExceptionWhenEndingNonexistingRelationship(){
+        // arrange
+        Long relationshipId = 1L;
+        when(relationshipRepository.findById(relationshipId))
+                .thenReturn(Optional.empty());
+
+        // act & assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService.endPatientDoctorRelationship(relationshipId)
+        );
+        assertEquals("Relationship Not Found", exception.getMessage());
+
+        // Verify
+        verify(relationshipRepository, times(1))
+                .findById(relationshipId);
+
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+    }
+
+    // test3: relationship ID is Null
+    @Test
+    void shouldThrowExceptionWhenEndingRelationshipWithNullId() {
+        // Arrange
+        Long relationshipId = null;
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService
+                        .endPatientDoctorRelationship(relationshipId)
+        );
+
+        assertEquals("Relationship ID is required",
+                exception.getMessage());
+
+        // Verify
+        verifyNoInteractions(relationshipRepository);
+    }
+
+    // test4: relationship has already ended
+    @Test
+    void shouldThrowExceptionWhenRelationshipIsAlreadyEnded(){
+        //aarange
+        Long relationshipId = 1L;
+        PatientDoctorRelationship relationship = new PatientDoctorRelationship();
+
+        LocalDateTime previouslyEndedAt = LocalDateTime.now().minusDays(1);
+
+        relationship.setActive(false);
+        relationship.setEndedAt(previouslyEndedAt);
+
+        when(relationshipRepository.findById(relationshipId))
+                .thenReturn(Optional.of(relationship));
+
+        //act & assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> patientDoctorRelationshipService.endPatientDoctorRelationship(relationshipId)
+        );
+        assertEquals("Relationship is already ended", exception.getMessage());
+
+        assertFalse(relationship.isActive());
+        assertEquals(previouslyEndedAt, relationship.getEndedAt());
+
+        // Verify
+        verify(relationshipRepository, times(1))
+                .findById(relationshipId);
+
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+
     }
 }
