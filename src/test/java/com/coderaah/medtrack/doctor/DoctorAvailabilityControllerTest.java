@@ -171,7 +171,6 @@ public class DoctorAvailabilityControllerTest {
     public void shouldReturn404WhenRuleToDeleteIsNotFound() throws Exception {
         Long doctorId = 10L;
         Long ruleId = 25L;
-        
         doThrow(AvailabilityRuleNotFoundException.class).when(service).deleteAvailabilityRule(doctorId, ruleId);
         mockMvc.perform(delete("/api/doctors/{doctorId}/availability/{ruleId}", doctorId, ruleId))
                 .andExpect(status().isNotFound());

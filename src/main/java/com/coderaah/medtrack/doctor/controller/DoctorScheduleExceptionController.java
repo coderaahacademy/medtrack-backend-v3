@@ -10,29 +10,32 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-
-
 @RestController
 @RequestMapping("/api/doctors/{doctorId}/schedule-exceptions")
 public class DoctorScheduleExceptionController {
+
     private final DoctorScheduleExceptionService service;
 
     public DoctorScheduleExceptionController(DoctorScheduleExceptionService service) {
         this.service = service;
     }
-    @GetMapping()
+
+    @GetMapping
     public ResponseEntity<List<ScheduleExceptionResponse>> getAllScheduleExceptions(
             @PathVariable Long doctorId
     ) {
         return ResponseEntity.ok(service.getAllScheduleExceptions(doctorId));
     }
-    @PostMapping()
+
+    @PostMapping
     public ResponseEntity<ScheduleExceptionResponse> createScheduleException(
             @PathVariable Long doctorId,
-            @Valid @RequestBody CreateScheduleExceptionRequest request) {
+            @Valid @RequestBody CreateScheduleExceptionRequest request
+    ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.createScheduleException(doctorId,request));
+                .body(service.createScheduleException(doctorId, request));
     }
+
     @DeleteMapping("/{exceptionId}")
     public ResponseEntity<Void> cancelScheduleException(
             @PathVariable Long doctorId,
