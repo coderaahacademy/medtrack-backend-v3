@@ -3,16 +3,12 @@ package com.coderaah.medtrack.pharmacy.controller;
 import com.coderaah.medtrack.pharmacy.dto.AddInventoryRequest;
 import com.coderaah.medtrack.pharmacy.dto.InventoryResponse;
 import com.coderaah.medtrack.pharmacy.service.InventoryService;
+import com.coderaah.medtrack.pharmacy.dto.UpdateReorderLevelRequest;
 
 import jakarta.validation.Valid;
 
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.ResponseStatus;
 
 @RestController
 @RequestMapping("/api/pharmacies")
@@ -32,5 +28,26 @@ public class InventoryController {
             ){
         return inventoryService.addInventory(pharmacyId, request);
 
+    }
+
+    @GetMapping("/{pharmacyId}/inventory/{inventoryId}")
+    public InventoryResponse getInventoryById(
+            @PathVariable Long pharmacyId,
+            @PathVariable Long inventoryId
+    ) {
+        return inventoryService.getInventoryById(pharmacyId, inventoryId);
+    }
+
+    @PatchMapping("/{pharmacyId}/inventory/{inventoryId}/reorder-level")
+    public InventoryResponse updateReorderLevel(
+            @PathVariable Long pharmacyId,
+            @PathVariable Long inventoryId,
+            @Valid @RequestBody UpdateReorderLevelRequest request
+    ) {
+        return inventoryService.updateReorderLevel(
+                pharmacyId,
+                inventoryId,
+                request
+        );
     }
 }

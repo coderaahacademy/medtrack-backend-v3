@@ -5,6 +5,7 @@ import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.pharmacy.exception.PharmacyAlreadyExistsException;
 import com.coderaah.medtrack.pharmacy.exception.PharmacyNotFoundException;
+import com.coderaah.medtrack.pharmacy.exception.InvalidInventoryException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -131,7 +132,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 
-    // PHARMACY NOT FOUND
     @ExceptionHandler(PharmacyNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handlePharmacyNotFound(
             PharmacyNotFoundException ex) {
@@ -144,7 +144,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 
-    // PHARMACY ALREADY EXISTS
     @ExceptionHandler(PharmacyAlreadyExistsException.class)
     public ResponseEntity<Map<String, Object>> handlePharmacyAlreadyExists(
             PharmacyAlreadyExistsException ex) {
@@ -155,5 +154,17 @@ public class GlobalExceptionHandler {
         body.put("message", ex.getMessage());
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(InvalidInventoryException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidInventory(
+            InvalidInventoryException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("error", "Invalid Inventory");
+        body.put("message", ex.getMessage());
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 }
