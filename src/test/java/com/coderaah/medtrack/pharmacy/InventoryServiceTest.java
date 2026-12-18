@@ -1,5 +1,7 @@
 package com.coderaah.medtrack.pharmacy;
 
+import com.coderaah.medtrack.pharmacy.domain.InventoryMovementType;
+import com.coderaah.medtrack.pharmacy.dto.*;
 import com.coderaah.medtrack.pharmacy.exception.InvalidInventoryException;
 import com.coderaah.medtrack.pharmacy.exception.InventoryAlreadyExistsException;
 import com.coderaah.medtrack.pharmacy.exception.InventoryNotFoundException;
@@ -8,9 +10,6 @@ import com.coderaah.medtrack.pharmacy.repository.PharmacyInventoryRepository;
 import com.coderaah.medtrack.pharmacy.repository.InventoryMovementRepository;
 import com.coderaah.medtrack.pharmacy.repository.PharmacyRepository;
 import com.coderaah.medtrack.pharmacy.service.InventoryService;
-import com.coderaah.medtrack.pharmacy.dto.AddInventoryRequest;
-import com.coderaah.medtrack.pharmacy.dto.InventoryResponse;
-import com.coderaah.medtrack.pharmacy.dto.UpdateReorderLevelRequest;
 import com.coderaah.medtrack.pharmacy.domain.Pharmacy;
 import com.coderaah.medtrack.pharmacy.domain.PharmacyInventory;
 import com.coderaah.medtrack.pharmacy.domain.InventoryMovement;
@@ -34,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentCaptor;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -556,6 +556,430 @@ public class InventoryServiceTest {
 
         verify(pharmacyInventoryRepository, never())
         .save(any(PharmacyInventory.class));
+    }
+
+    @Test
+    void shouldIncreaseInventoryQuantity(){
+
+        when(pharmacyRepository.findById(1L))
+        .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                100,
+                0,
+                10
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+                .thenReturn(Optional.of(inventory));
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(20);
+        request.setReason("Stock correction");
+
+        when(pharmacyInventoryRepository.save(any(PharmacyInventory.class)))
+        .thenAnswer(i -> i.getArgument(0));
+
+        InventoryResponse response =
+                inventoryService.adjustInventory(1L, 10L, request);
+
+        assertEquals(120, response.quantityOnHand());
+        assertEquals(0, response.quantityReserved());
+        assertEquals(120, response.availableQuantity());
+
+        verify(pharmacyInventoryRepository, times(1))
+                .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, times(1))
+                .save(any(InventoryMovement.class));
+    }
+
+    @Test
+    void shouldDecreaseInventoryQuantity(){
+
+        when(pharmacyRepository.findById(1L))
+                .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                100,
+                20,
+                10
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+                .thenReturn(Optional.of(inventory));
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(-20);
+        request.setReason("Stock correction");
+
+        when(pharmacyInventoryRepository.save(any(PharmacyInventory.class)))
+        .thenAnswer(i -> i.getArgument(0));
+
+        InventoryResponse response =
+                inventoryService.adjustInventory(1L, 10L, request);
+
+        assertEquals(80, response.quantityOnHand());
+        assertEquals(20, response.quantityReserved());
+        assertEquals(60, response.availableQuantity());
+
+        verify(pharmacyInventoryRepository, times(1))
+        .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, times(1))
+        .save(any(InventoryMovement.class));
+
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAdjustmentCausesNegativeStock(){
+
+        when(pharmacyRepository.findById(1L))
+        .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                100,
+                0,
+                10
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+        .thenReturn(Optional.of(inventory));
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(-120);
+        request.setReason("Stock correction");
+
+        assertThrows(
+                InvalidInventoryException.class,
+                () -> inventoryService.adjustInventory(1L, 10L, request)
+        );
+
+        verify(pharmacyInventoryRepository, never())
+        .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, never())
+        .save(any(InventoryMovement.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenStockFallsBelowReservedQuantity(){
+
+        when(pharmacyRepository.findById(1L))
+        .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                100,
+                30,
+                10
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+        .thenReturn(Optional.of(inventory));
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+
+        request.setQuantityDelta(-80);
+        request.setReason("Stock correction");
+
+        assertThrows(
+                InvalidInventoryException.class,
+                () -> inventoryService.adjustInventory(1L, 10L, request)
+        );
+
+        verify(pharmacyInventoryRepository, never())
+        .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, never())
+        .save(any(InventoryMovement.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAdjustmentQuantityIsZero() {
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(0);
+        request.setReason("Stock correction");
+
+        assertThrows(
+                InvalidInventoryException.class,
+                () -> inventoryService.adjustInventory(1L, 10L, request)
+        );
+
+        verify(pharmacyInventoryRepository, never())
+                .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, never())
+                .save(any(InventoryMovement.class));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAdjustmentReasonIsBlank(){
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(10);
+        request.setReason("");
+
+        assertThrows(
+                InvalidInventoryException.class,
+                () -> inventoryService.adjustInventory(1L, 10L, request)
+        );
+
+        verify(pharmacyInventoryRepository, never())
+                .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, never())
+                .save(any(InventoryMovement.class));
+
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAdjustmentReasonContainsOnlyWhitespace(){
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(10);
+        request.setReason("   ");
+
+        assertThrows(
+                InvalidInventoryException.class,
+                () -> inventoryService.adjustInventory(1L, 10L, request)
+        );
+
+        verify(pharmacyInventoryRepository, never())
+                .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, never())
+                .save(any(InventoryMovement.class));
+    }
+
+    @Test
+    void shouldSaveInventoryMovementWhenAdjustmentIsSuccessful() {
+
+        when(pharmacyRepository.findById(1L))
+                .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                100,
+                20,
+                10
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+                .thenReturn(Optional.of(inventory));
+
+        when(pharmacyInventoryRepository.save(any(PharmacyInventory.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(10);
+        request.setReason("Stock correction");
+
+        InventoryResponse response =
+                inventoryService.adjustInventory(1L, 10L, request);
+
+        assertEquals(110, response.quantityOnHand());
+        assertEquals(20, response.quantityReserved());
+        assertEquals(90, response.availableQuantity());
+
+        ArgumentCaptor<InventoryMovement> movementCaptor =
+                ArgumentCaptor.forClass(InventoryMovement.class);
+
+        verify(inventoryMovementRepository, times(1))
+                .save(movementCaptor.capture());
+
+        InventoryMovement savedMovement = movementCaptor.getValue();
+
+        assertEquals(InventoryMovementType.ADJUSTMENT, savedMovement.getMovementType());
+        assertEquals(10, savedMovement.getOnHandDelta());
+        assertEquals(0, savedMovement.getReservedDelta());
+        assertEquals("Stock correction", savedMovement.getReason());
+    }
+
+    @Test
+    void shouldSaveInventoryMovementWhenStockIsDecreased(){
+
+        when(pharmacyRepository.findById(1L))
+        .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                100,
+                20,
+                60
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+                .thenReturn(Optional.of(inventory));
+
+        when(pharmacyInventoryRepository.save(any(PharmacyInventory.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(-20);
+        request.setReason("Stock correction");
+
+        InventoryResponse response =
+                inventoryService.adjustInventory(1L, 10L, request);
+
+        assertEquals(80, response.quantityOnHand());
+        assertEquals(20, response.quantityReserved());
+        assertEquals(60, response.availableQuantity());
+
+        verify(pharmacyInventoryRepository).save(inventory);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor =
+                ArgumentCaptor.forClass(InventoryMovement.class);
+
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+
+        InventoryMovement savedMovement = movementCaptor.getValue();
+
+        assertEquals(InventoryMovementType.ADJUSTMENT, savedMovement.getMovementType());
+        assertEquals(-20, savedMovement.getOnHandDelta());
+        assertEquals(0, savedMovement.getReservedDelta());
+        assertEquals("Stock correction", savedMovement.getReason());
+
+    }
+
+    @Test
+    void shouldReturnInventoryMovements() {
+
+        when(pharmacyRepository.findById(1L))
+                .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                100,
+                20,
+                10
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+                .thenReturn(Optional.of(inventory));
+
+        InventoryMovement movement = new InventoryMovement(
+                inventory,
+                InventoryMovementType.ADJUSTMENT,
+                -20,
+                0,
+                null,
+                null,
+                "Stock correction"
+        );
+
+        movement.setId(1L);
+
+        when(inventoryMovementRepository
+                .findByInventory_IdOrderByCreatedAtDesc(10L))
+                .thenReturn(List.of(movement));
+
+        List<InventoryMovementResponse> response =
+                inventoryService.getInventoryMovements(1L, 10L);
+
+        assertEquals(1, response.size());
+        assertEquals(1L, response.get(0).id());
+        assertEquals(InventoryMovementType.ADJUSTMENT, response.get(0).movementType());
+        assertEquals(-20, response.get(0).onHandDelta());
+        assertEquals(0, response.get(0).reservedDelta());
+        assertEquals("Stock correction", response.get(0).reason());
+
+        verify(inventoryMovementRepository)
+                .findByInventory_IdOrderByCreatedAtDesc(10L);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenPharmacyDoesNotExistForMovementHistory() {
+
+        when(pharmacyRepository.findById(1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                PharmacyNotFoundException.class,
+                () -> inventoryService.getInventoryMovements(1L, 10L)
+        );
+
+        verify(inventoryMovementRepository, never())
+                .findByInventory_IdOrderByCreatedAtDesc(10L);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenInventoryDoesNotExistForMovementHistory() {
+
+        when(pharmacyRepository.findById(1L))
+                .thenReturn(Optional.of(samplePharmacy));
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                InventoryNotFoundException.class,
+                () -> inventoryService.getInventoryMovements(1L, 10L)
+        );
+
+        verify(inventoryMovementRepository, never())
+                .findByInventory_IdOrderByCreatedAtDesc(10L);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAdjustmentQuantityIsNull() {
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(null);
+        request.setReason("Stock correction");
+
+        assertThrows(
+                InvalidInventoryException.class,
+                () -> inventoryService.adjustInventory(1L, 10L, request)
+        );
+
+        verifyNoInteractions(pharmacyRepository);
+        verifyNoInteractions(pharmacyInventoryRepository);
+        verifyNoInteractions(inventoryMovementRepository);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAdjustmentExceedsIntegerMaxValue() {
+
+        when(pharmacyRepository.findById(1L))
+                .thenReturn(Optional.of(samplePharmacy));
+
+        PharmacyInventory inventory = new PharmacyInventory(
+                samplePharmacy,
+                sampleMedication,
+                Integer.MAX_VALUE,
+                0,
+                10
+        );
+
+        when(pharmacyInventoryRepository.findByIdAndPharmacy_Id(10L, 1L))
+                .thenReturn(Optional.of(inventory));
+
+        AdjustInventoryRequest request = new AdjustInventoryRequest();
+        request.setQuantityDelta(1);
+        request.setReason("Stock correction");
+
+        assertThrows(
+                InvalidInventoryException.class,
+                () -> inventoryService.adjustInventory(1L, 10L, request)
+        );
+
+        verify(pharmacyInventoryRepository, never())
+                .save(any(PharmacyInventory.class));
+
+        verify(inventoryMovementRepository, never())
+                .save(any(InventoryMovement.class));
     }
 
 

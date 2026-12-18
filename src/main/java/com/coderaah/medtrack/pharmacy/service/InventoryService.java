@@ -14,6 +14,8 @@ import com.coderaah.medtrack.pharmacy.domain.InventoryMovementType;
 import com.coderaah.medtrack.pharmacy.dto.AddInventoryRequest;
 import com.coderaah.medtrack.pharmacy.dto.InventoryResponse;
 import com.coderaah.medtrack.pharmacy.dto.UpdateReorderLevelRequest;
+import com.coderaah.medtrack.pharmacy.dto.AdjustInventoryRequest;
+import com.coderaah.medtrack.pharmacy.dto.InventoryMovementResponse;
 
 
 import com.coderaah.medtrack.medication.repository.MedicationRepository;
@@ -188,6 +190,92 @@ public class InventoryService {
 
         return toResponse(savedInventory);
 
+    }
+
+    @Transactional
+    public InventoryResponse adjustInventory(
+            Long pharmacyId,
+            Long inventoryId,
+            AdjustInventoryRequest request
+    ) {
+        if (request == null){
+            throw new InvalidInventoryException("Adjust inventory cannot be null");
+        }
+
+        if (request.getQuantityDelta() == null || request.getQuantityDelta() == 0) {
+            throw new InvalidInventoryException("Quantity delta cannot be null or zero");
+        }
+
+        if (request.getReason() == null || request.getReason().isBlank()) {
+            throw new InvalidInventoryException("Reason cannot be blank");
+        }
+
+        getPharmacyOrThrow(pharmacyId);
+
+        PharmacyInventory inventory = pharmacyInventoryRepository
+                .findByIdAndPharmacy_Id(inventoryId, pharmacyId)
+                .orElseThrow(() -> new InventoryNotFoundException(inventoryId));
+
+        int currentQuantity = inventory.getQuantityOnHand();
+        int quantityDelta = request.getQuantityDelta();
+
+        long newQuantity = (long) currentQuantity + quantityDelta;
+
+        if (newQuantity < 0) {
+            throw new InvalidInventoryException("Stock quantity cannot be negative");
+        }
+
+        if (newQuantity < inventory.getQuantityReserved()) {
+            throw new InvalidInventoryException(
+                    "Stock quantity cannot be less than reserved quantity"
+            );
+        }
+
+        if (newQuantity > Integer.MAX_VALUE) {
+            throw new InvalidInventoryException("Stock quantity exceeds allowed value");
+        }
+
+        inventory.setQuantityOnHand((int) newQuantity);
+
+        InventoryMovement movement = new InventoryMovement(
+                inventory,
+                InventoryMovementType.ADJUSTMENT,
+                quantityDelta,
+                0,
+                null,
+                null,
+                request.getReason()
+        );
+
+        inventoryMovementRepository.save(movement);
+
+        PharmacyInventory savedInventory =
+                pharmacyInventoryRepository.save(inventory);
+
+        return toResponse(savedInventory);
+
+    }
+
+    @Transactional(readOnly = true)
+    public List<InventoryMovementResponse> getInventoryMovements(
+            Long pharmacyId,
+            Long inventoryId
+    ) {
+
+        getInventoryById(pharmacyId, inventoryId);
+
+        return inventoryMovementRepository
+                .findByInventory_IdOrderByCreatedAtDesc(inventoryId)
+                .stream()
+                .map(movement -> new InventoryMovementResponse(
+                        movement.getId(),
+                        movement.getMovementType(),
+                        movement.getOnHandDelta(),
+                        movement.getReservedDelta(),
+                        movement.getReason(),
+                        movement.getCreatedAt()
+                ))
+                .toList();
     }
 
 }
