@@ -1,6 +1,5 @@
 package com.coderaah.medtrack.pharmacy.dto;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -17,7 +16,6 @@ public record PharmacyRequest(
         @Size(max = 50, message = "phone number cannot be longer than 50 characters")
         String phone,
 
-        @Email(message = "email must be valid")
         @Size(max = 255, message = "email cannot be longer than 255 characters")
         String email,
 
