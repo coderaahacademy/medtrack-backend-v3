@@ -21,7 +21,7 @@ public class DoctorSpecialtyController {
     @PostMapping
     public DoctorSpecialtyResponse assignSpecialty(
             @PathVariable Long doctorId,
-            @RequestBody AssignDoctorSpecialtyRequest request) {
+            @Valid @RequestBody AssignDoctorSpecialtyRequest request) {
         // STEP 1: Ask the service to assign the specialty.
         DoctorSpecialty assignment =
                 doctorSpecialtyService.assignDoctorSpecialty(

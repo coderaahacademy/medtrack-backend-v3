@@ -1,8 +1,10 @@
+
 package com.coderaah.medtrack.doctor.controller;
 
 
 import com.coderaah.medtrack.doctor.domain.Specialty;
 import com.coderaah.medtrack.doctor.exception.DuplicateSpecialtyException;
+import com.coderaah.medtrack.common.exception.GlobalExceptionHandler; // NEW
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -15,7 +17,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import static org.mockito.ArgumentMatchers.any;
 
-import org.springframework.http.MediaType;
 import java.util.List;
 
 import static org.mockito.Mockito.*;
@@ -23,7 +24,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @ExtendWith(MockitoExtension.class)
 public class SpecialtyControllerTest {
@@ -39,24 +39,32 @@ public class SpecialtyControllerTest {
     void setUp() {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(specialtyController)
+                .setControllerAdvice(new GlobalExceptionHandler()) // NEW
                 .build();
     }
 
     @Test
     void createSpecialtySuccessfully() throws Exception {
         Specialty specialty = new Specialty("CARD", "Cardiology");
+        specialty.setId(1L); // NEW
+
         when(specialtyService.createSpecialty(any(Specialty.class)))
                 .thenReturn(specialty);
 
         mockMvc.perform(post("/api/specialties")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
             {
                 "code": "CARD",
                 "name": "Cardiology"
             }
             """))
-            .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                // NEW: Verify response DTO mapping
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.code").value("CARD"))
+                .andExpect(jsonPath("$.name").value("Cardiology"))
+                .andExpect(jsonPath("$.active").value(true));
     }
 
     // test getting all specialties successfully
@@ -82,14 +90,21 @@ public class SpecialtyControllerTest {
     @Test
     void createSpecialtyWithBlankCode() throws Exception {
         mockMvc.perform(post("/api/specialties")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
             {
                 "code": "",
                 "name": "Cardiology"
             }
             """))
-        .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                // NEW: Verify the actual error response
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.details.code").exists());
+
         verify(specialtyService, never()).createSpecialty(any(Specialty.class));
     }
 
@@ -108,7 +123,12 @@ public class SpecialtyControllerTest {
                 "name": "Cardiology"
             }
             """))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                // NEW: Verify the actual error response
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Specialty code already exists"));
     }
 
     // Verifies that a duplicate specialty name returns HTTP 409 Conflict.
@@ -124,7 +144,12 @@ public class SpecialtyControllerTest {
                 "name": "Cardiology"
             }
             """))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                // NEW: Verify the actual error response
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Specialty name already exists"));
     }
     // Verifies that a blank specialty name returns HTTP 400 Bad Request.
     @Test
@@ -137,10 +162,15 @@ public class SpecialtyControllerTest {
                     "name": ""
                 }
                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                // NEW: Verify the actual error response
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.details.name").exists());
 
         verify(specialtyService, never())
                 .createSpecialty(any(Specialty.class));
     }
 }
-

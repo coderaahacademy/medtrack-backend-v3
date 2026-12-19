@@ -1,11 +1,14 @@
+
 package com.coderaah.medtrack.doctor.service;
 
 import com.coderaah.medtrack.doctor.domain.DoctorProfile;
 import com.coderaah.medtrack.doctor.domain.DoctorRelationshipType;
 import com.coderaah.medtrack.doctor.domain.PatientDoctorRelationship;
+import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
 import com.coderaah.medtrack.doctor.repository.PatientDoctorRelationshipRepository;
 import com.coderaah.medtrack.patient.domain.PatientProfile;
+import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -64,9 +67,9 @@ public class PatientDoctorRelationshipServiceTest {
 
         // when patient does not have an active family doctor
         when(relationshipRepository.existsByPatientIdAndRelationshipTypeAndActiveTrue(patientId, relationshipType))
-        .thenReturn(false);
+                .thenReturn(false);
 
-      // simulate saving the relationship
+        // simulate saving the relationship
         when(relationshipRepository.save(
                 any(PatientDoctorRelationship.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -94,7 +97,7 @@ public class PatientDoctorRelationshipServiceTest {
                 .save(result);
     }
 
-//    ------------------------------------------------------------------
+    //    ------------------------------------------------------------------
     //test 2 : patient not found
     @Test
     void shouldThrowExceptionWhenPatientNotFound(){
@@ -109,8 +112,8 @@ public class PatientDoctorRelationshipServiceTest {
                 .thenReturn(Optional.empty());
 
         //2. act & assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        PatientNotFoundException exception = assertThrows(
+                PatientNotFoundException.class,
                 () -> patientDoctorRelationshipService.assignDoctorToPatient(
                         patientId,
                         doctorId,
@@ -118,14 +121,14 @@ public class PatientDoctorRelationshipServiceTest {
                 )
         );
         // verify exception message
-        assertEquals("Patient Not Found", exception.getMessage());
+        assertEquals("Patient not found with id: " + patientId, exception.getMessage());
 
         // verify that no relationship was saved
         verify(relationshipRepository, never())
                 .save(any(PatientDoctorRelationship.class));
     }
 
-//    ----------------------------------------------------------------
+    //    ----------------------------------------------------------------
     //test 3 : doctor not found
     @Test
     void shouldThrowExceptionWhenDoctorNotFound(){
@@ -146,8 +149,8 @@ public class PatientDoctorRelationshipServiceTest {
                 .thenReturn(Optional.empty());
 
         //2. act & assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        DoctorNotFoundException exception = assertThrows(
+                DoctorNotFoundException.class,
                 () -> patientDoctorRelationshipService.assignDoctorToPatient(
                         patientId,
                         doctorId,
@@ -155,17 +158,17 @@ public class PatientDoctorRelationshipServiceTest {
                 )
         );
         // verify exception message
-        assertEquals("Doctor Not Found", exception.getMessage());
+        assertEquals("Doctor not found with id: " + doctorId, exception.getMessage());
 
         // Verify that no relationship was saved
         verify(relationshipRepository, never())
                 .save(any(PatientDoctorRelationship.class));
     }
 
-//    -----------------------------------------------------------------
+    //    -----------------------------------------------------------------
 //    test4 : patient already has a family doctor
     @Test
-   void shouldRejectSecondActiveFamilyDoctor(){
+    void shouldRejectSecondActiveFamilyDoctor(){
         //1 arrange
         Long patientId = 1L;
         Long doctorId = 2L;
@@ -189,8 +192,8 @@ public class PatientDoctorRelationshipServiceTest {
                 .thenReturn(true);
 
         //2. act & assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        FamilyDoctorAlreadyExistsException exception = assertThrows(
+                FamilyDoctorAlreadyExistsException.class,
                 () -> patientDoctorRelationshipService.assignDoctorToPatient(
                         patientId,
                         doctorId,
@@ -205,7 +208,7 @@ public class PatientDoctorRelationshipServiceTest {
                 .save(any(PatientDoctorRelationship.class));
     }
 
-//    ----------------------------------------------------
+    //    ----------------------------------------------------
     //test 5: allow Specialist assignment
     @Test
     void shouldAllowSpecialistAssignment(){
@@ -259,107 +262,107 @@ public class PatientDoctorRelationshipServiceTest {
 
     }
 
-//    -----------------------------------------------------------
+    //    -----------------------------------------------------------
 //    test 6:  Null Relationship Type
-@Test
-void shouldThrowExceptionWhenRelationshipTypeIsNull() {
+    @Test
+    void shouldThrowExceptionWhenRelationshipTypeIsNull() {
 
-    // 1. Arrange
-    Long patientId = 1L;
-    Long doctorId = 2L;
-    DoctorRelationshipType relationshipType = null;
+        // 1. Arrange
+        Long patientId = 1L;
+        Long doctorId = 2L;
+        DoctorRelationshipType relationshipType = null;
 
-    // 2. Act & Assert
-    IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> patientDoctorRelationshipService
-                    .assignDoctorToPatient(
-                            patientId,
-                            doctorId,
-                            relationshipType
-                    )
-    );
+        // 2. Act & Assert
+        InvalidPatientDoctorRelationshipRequestException exception = assertThrows(
+                InvalidPatientDoctorRelationshipRequestException.class,
+                () -> patientDoctorRelationshipService
+                        .assignDoctorToPatient(
+                                patientId,
+                                doctorId,
+                                relationshipType
+                        )
+        );
 
-    // Verify the exception message
-    assertEquals(
-            "Relationship type is required",
-            exception.getMessage()
-    );
+        // Verify the exception message
+        assertEquals(
+                "Relationship type is required",
+                exception.getMessage()
+        );
 
-    // Verify that no relationship was saved
-    verify(relationshipRepository, never())
-            .save(any(PatientDoctorRelationship.class));
-}
+        // Verify that no relationship was saved
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+    }
 
-//----------------------------------------------------------------
+    //----------------------------------------------------------------
 //    test 7: Null Patient Id
-@Test
-void shouldThrowExceptionWhenPatientIdIsNull() {
+    @Test
+    void shouldThrowExceptionWhenPatientIdIsNull() {
 
-    // 1. Arrange
-    Long patientId = null;
-    Long doctorId = 2L;
+        // 1. Arrange
+        Long patientId = null;
+        Long doctorId = 2L;
 
-    DoctorRelationshipType relationshipType =
-            DoctorRelationshipType.FAMILY_DOCTOR;
+        DoctorRelationshipType relationshipType =
+                DoctorRelationshipType.FAMILY_DOCTOR;
 
-    // 2. Act & Assert
-    IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> patientDoctorRelationshipService
-                    .assignDoctorToPatient(
-                            patientId,
-                            doctorId,
-                            relationshipType
-                    )
-    );
+        // 2. Act & Assert
+        InvalidPatientDoctorRelationshipRequestException exception = assertThrows(
+                InvalidPatientDoctorRelationshipRequestException.class,
+                () -> patientDoctorRelationshipService
+                        .assignDoctorToPatient(
+                                patientId,
+                                doctorId,
+                                relationshipType
+                        )
+        );
 
-    // Verify the exception message
-    assertEquals(
-            "Patient ID is required",
-            exception.getMessage()
-    );
+        // Verify the exception message
+        assertEquals(
+                "Patient ID is required",
+                exception.getMessage()
+        );
 
-    // Verify that no relationship was saved
-    verify(relationshipRepository, never())
-            .save(any(PatientDoctorRelationship.class));
-}
+        // Verify that no relationship was saved
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+    }
 
-//---------------------------------------------------------------------------
+    //---------------------------------------------------------------------------
 //    test 8: Null Doctor ID
-@Test
-void shouldThrowExceptionWhenDoctorIdIsNull() {
+    @Test
+    void shouldThrowExceptionWhenDoctorIdIsNull() {
 
-    // 1. Arrange
-    Long patientId = 1L;
-    Long doctorId = null;
+        // 1. Arrange
+        Long patientId = 1L;
+        Long doctorId = null;
 
-    DoctorRelationshipType relationshipType =
-            DoctorRelationshipType.FAMILY_DOCTOR;
+        DoctorRelationshipType relationshipType =
+                DoctorRelationshipType.FAMILY_DOCTOR;
 
-    // 2. Act & Assert
-    IllegalArgumentException exception = assertThrows(
-            IllegalArgumentException.class,
-            () -> patientDoctorRelationshipService
-                    .assignDoctorToPatient(
-                            patientId,
-                            doctorId,
-                            relationshipType
-                    )
-    );
+        // 2. Act & Assert
+        InvalidPatientDoctorRelationshipRequestException exception = assertThrows(
+                InvalidPatientDoctorRelationshipRequestException.class,
+                () -> patientDoctorRelationshipService
+                        .assignDoctorToPatient(
+                                patientId,
+                                doctorId,
+                                relationshipType
+                        )
+        );
 
-    // Verify the exception message
-    assertEquals(
-            "Doctor ID is required",
-            exception.getMessage()
-    );
+        // Verify the exception message
+        assertEquals(
+                "Doctor ID is required",
+                exception.getMessage()
+        );
 
-    // Verify that no relationship was saved
-    verify(relationshipRepository, never())
-            .save(any(PatientDoctorRelationship.class));
-}
+        // Verify that no relationship was saved
+        verify(relationshipRepository, never())
+                .save(any(PatientDoctorRelationship.class));
+    }
 
-//---------------------------------------------------------------------------------
+    //---------------------------------------------------------------------------------
     //tests related to retrieving all doctors of a patient
     // test 1: return all doctors of a patient successfully
     @Test
@@ -424,11 +427,11 @@ void shouldThrowExceptionWhenDoctorIdIsNull() {
                 .thenReturn(false);
 
         //act & assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        PatientNotFoundException exception = assertThrows(
+                PatientNotFoundException.class,
                 () -> patientDoctorRelationshipService.getDoctorsOfPatient(patientId)
         );
-        assertEquals("Patient Not Found", exception.getMessage());
+        assertEquals("Patient not found with id: " + patientId, exception.getMessage());
 
         verify(patientProfileRepository, times(1))
                 .existsById(patientId);
@@ -439,61 +442,61 @@ void shouldThrowExceptionWhenDoctorIdIsNull() {
     //test 4: patient ID is Null
     @Test
     void shouldThrowExceptionWhenGettingDoctorWithNullPatientId(){
-      //arrange
+        //arrange
         Long patientId = null;
 
-      //act & assert
-      IllegalArgumentException exception = assertThrows(
-              IllegalArgumentException.class,
-              ()-> patientDoctorRelationshipService.getDoctorsOfPatient(patientId)
-      );
-      assertEquals("Patient ID is required", exception.getMessage());
+        //act & assert
+        InvalidPatientDoctorRelationshipRequestException exception = assertThrows(
+                InvalidPatientDoctorRelationshipRequestException.class,
+                ()-> patientDoctorRelationshipService.getDoctorsOfPatient(patientId)
+        );
+        assertEquals("Patient ID is required", exception.getMessage());
 
-      verifyNoInteractions(patientProfileRepository, relationshipRepository);
+        verifyNoInteractions(patientProfileRepository, relationshipRepository);
     }
 
-//    -----------------------------------------------------------------------------------
+    //    -----------------------------------------------------------------------------------
     //tests related to retrieving patients of a doctor
 // Test 1: Successfully retrieve all patients of a doctor
-@Test
-void shouldReturnPatientsOfDoctor() {
+    @Test
+    void shouldReturnPatientsOfDoctor() {
 
-    // Arrange
-    Long doctorId = 1L;
+        // Arrange
+        Long doctorId = 1L;
 
-    PatientDoctorRelationship relationship1 =
-            new PatientDoctorRelationship();
+        PatientDoctorRelationship relationship1 =
+                new PatientDoctorRelationship();
 
-    PatientDoctorRelationship relationship2 =
-            new PatientDoctorRelationship();
+        PatientDoctorRelationship relationship2 =
+                new PatientDoctorRelationship();
 
-    List<PatientDoctorRelationship> expectedRelationships =
-            List.of(relationship1, relationship2);
+        List<PatientDoctorRelationship> expectedRelationships =
+                List.of(relationship1, relationship2);
 
-    when(doctorProfileRepository.existsById(doctorId))
-            .thenReturn(true);
+        when(doctorProfileRepository.existsById(doctorId))
+                .thenReturn(true);
 
-    when(relationshipRepository.findByDoctorId(doctorId))
-            .thenReturn(expectedRelationships);
+        when(relationshipRepository.findByDoctorId(doctorId))
+                .thenReturn(expectedRelationships);
 
-    // Act
-    List<PatientDoctorRelationship> result =
-            patientDoctorRelationshipService
-                    .getPatientsOfDoctor(doctorId);
+        // Act
+        List<PatientDoctorRelationship> result =
+                patientDoctorRelationshipService
+                        .getPatientsOfDoctor(doctorId);
 
-    // Assert
-    assertNotNull(result);
-    assertEquals(2, result.size());
-    assertSame(relationship1, result.get(0));
-    assertSame(relationship2, result.get(1));
+        // Assert
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertSame(relationship1, result.get(0));
+        assertSame(relationship2, result.get(1));
 
-    // Verify
-    verify(doctorProfileRepository, times(1))
-            .existsById(doctorId);
+        // Verify
+        verify(doctorProfileRepository, times(1))
+                .existsById(doctorId);
 
-    verify(relationshipRepository, times(1))
-            .findByDoctorId(doctorId);
-}
+        verify(relationshipRepository, times(1))
+                .findByDoctorId(doctorId);
+    }
 
 
     // Test 2: Doctor exists but has no patients
@@ -538,13 +541,13 @@ void shouldReturnPatientsOfDoctor() {
                 .thenReturn(false);
 
         // Act & Assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        DoctorNotFoundException exception = assertThrows(
+                DoctorNotFoundException.class,
                 () -> patientDoctorRelationshipService
                         .getPatientsOfDoctor(doctorId)
         );
 
-        assertEquals("Doctor Not Found", exception.getMessage());
+        assertEquals("Doctor not found with id: " + doctorId, exception.getMessage());
 
         // Verify
         verify(doctorProfileRepository, times(1))
@@ -563,8 +566,8 @@ void shouldReturnPatientsOfDoctor() {
         Long doctorId = null;
 
         // Act & Assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        InvalidPatientDoctorRelationshipRequestException exception = assertThrows(
+                InvalidPatientDoctorRelationshipRequestException.class,
                 () -> patientDoctorRelationshipService
                         .getPatientsOfDoctor(doctorId)
         );
@@ -594,7 +597,7 @@ void shouldReturnPatientsOfDoctor() {
         when(relationshipRepository.save(relationship))
                 .thenReturn(relationship);
 
-       // act
+        // act
         PatientDoctorRelationship result = patientDoctorRelationshipService.endPatientDoctorRelationship(relationshipId);
 
 
@@ -615,7 +618,7 @@ void shouldReturnPatientsOfDoctor() {
         verify(relationshipRepository, never())
                 .deleteById(anyLong());
 
-        }
+    }
 
     // test2: there is no relationship
     @Test
@@ -626,11 +629,11 @@ void shouldReturnPatientsOfDoctor() {
                 .thenReturn(Optional.empty());
 
         // act & assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        PatientDoctorRelationshipNotFoundException exception = assertThrows(
+                PatientDoctorRelationshipNotFoundException.class,
                 () -> patientDoctorRelationshipService.endPatientDoctorRelationship(relationshipId)
         );
-        assertEquals("Relationship Not Found", exception.getMessage());
+        assertEquals("Patient-doctor relationship not found with id: " + relationshipId, exception.getMessage());
 
         // Verify
         verify(relationshipRepository, times(1))
@@ -646,8 +649,8 @@ void shouldReturnPatientsOfDoctor() {
         // Arrange
         Long relationshipId = null;
         // Act & Assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        InvalidPatientDoctorRelationshipRequestException exception = assertThrows(
+                InvalidPatientDoctorRelationshipRequestException.class,
                 () -> patientDoctorRelationshipService
                         .endPatientDoctorRelationship(relationshipId)
         );
@@ -675,8 +678,8 @@ void shouldReturnPatientsOfDoctor() {
                 .thenReturn(Optional.of(relationship));
 
         //act & assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
+        RelationshipAlreadyEndedException exception = assertThrows(
+                RelationshipAlreadyEndedException.class,
                 () -> patientDoctorRelationshipService.endPatientDoctorRelationship(relationshipId)
         );
         assertEquals("Relationship is already ended", exception.getMessage());

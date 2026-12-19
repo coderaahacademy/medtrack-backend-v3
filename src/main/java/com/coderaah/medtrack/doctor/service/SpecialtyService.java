@@ -2,6 +2,8 @@ package com.coderaah.medtrack.doctor.service;
 
 import com.coderaah.medtrack.doctor.domain.Specialty;
 import com.coderaah.medtrack.doctor.exception.DuplicateSpecialtyException;
+import com.coderaah.medtrack.doctor.exception.InvalidSpecialtyRequestException;
+import com.coderaah.medtrack.doctor.exception.SpecialtyNotFoundException;
 import com.coderaah.medtrack.doctor.repository.SpecialtyRepository;
 import org.springframework.stereotype.Service;
 
@@ -34,7 +36,7 @@ public class SpecialtyService {
    public void validateSpecialtyCode(String code){
         // check if the specialty code is empty
        if (code == null || code.isBlank()) {
-           throw new IllegalArgumentException("Specialty code cannot be empty");
+           throw new InvalidSpecialtyRequestException("Specialty code cannot be empty");
        }
        // check if the specialty code is repeated
       if(isCodeTaken(code)){
@@ -46,7 +48,7 @@ public class SpecialtyService {
     public void validateSpecialtyName(String name){
         // name validation to check if name is empty or null
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Specialty name cannot be empty");
+            throw new InvalidSpecialtyRequestException("Specialty name cannot be empty");
         }
         // name validation to check if name was used before
       if(isNameTaken(name)){
@@ -76,6 +78,6 @@ public class SpecialtyService {
     // step 6: get specialty by ID
     public Specialty getSpecialtyById(Long id){
       return specialtyRepository.findById(id).
-              orElseThrow(() -> new IllegalArgumentException("No Specialty found with id: " + id));
+              orElseThrow(() -> new SpecialtyNotFoundException( id));
     }
 }

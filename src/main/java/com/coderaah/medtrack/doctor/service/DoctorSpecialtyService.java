@@ -1,14 +1,13 @@
 package com.coderaah.medtrack.doctor.service;
 
-
 import com.coderaah.medtrack.doctor.domain.DoctorProfile;
 import com.coderaah.medtrack.doctor.domain.DoctorSpecialty;
 import com.coderaah.medtrack.doctor.domain.Specialty;
+import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
 import com.coderaah.medtrack.doctor.repository.DoctorSpecialtyRepository;
 import org.springframework.stereotype.Service;
 import com.coderaah.medtrack.doctor.repository.SpecialtyRepository;
-
 import java.util.List;
 
 
@@ -39,18 +38,14 @@ public class DoctorSpecialtyService {
         // Find the doctor by ID in the database.
         // If the doctor does not exist, throw an exception.
         return doctorProfileRepository.findById(doctorId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Doctor not found with ID: " + doctorId
-                ));
+                .orElseThrow(() -> new DoctorNotFoundException(doctorId));
     }
 
     public Specialty findSpecialtyById(Long specialtyId){
         // Search for the specialty by its ID.
         // Throw an exception if the specialty does not exist.
         return specialtyRepository.findById(specialtyId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Specialty not found with ID: " + specialtyId
-                ));
+                .orElseThrow(() -> new SpecialtyNotFoundException(specialtyId));
     }
 
     // Check whether the specialty is already assigned.
@@ -66,7 +61,7 @@ public class DoctorSpecialtyService {
 
         // If the assignment already exists, throw an exception.
         if(isSpecialtyAlreadyAssigned(doctorId, specialtyId)) {
-            throw new IllegalArgumentException("This specialty has already been assigned to this doctor");
+            throw new DuplicateDoctorSpecialtyException("This specialty has already been assigned to this doctor");
         }
 
         }
@@ -75,7 +70,7 @@ public class DoctorSpecialtyService {
 
         if(primarySpecialty &&
                 doctorSpecialtyRepository.existsByDoctorIdAndPrimarySpecialtyTrue(doctorId)) {
-              throw new IllegalArgumentException("This doctor already has a primary specialty");
+              throw new PrimarySpecialtyAlreadyExistsException("This doctor already has a primary specialty");
            }
 
         }
@@ -119,11 +114,11 @@ public class DoctorSpecialtyService {
         // STEP 1: Find the assignment by its ID.
         // Throw an exception if the assignment does not exist.
         DoctorSpecialty assignment = doctorSpecialtyRepository.findById(assignmentId)
-                .orElseThrow(() -> new IllegalArgumentException(" Doctor specialty assignment not found with ID: " + assignmentId));
+                .orElseThrow(() -> new DoctorSpecialtyNotFoundException( assignmentId));
 
         // STEP 2: Verify that the assignment belongs to this doctor.
         if(!assignment.getDoctor().getId().equals(doctorId)){
-            throw new IllegalArgumentException("Doctor specialty assignment not found with ID: " + assignmentId);
+            throw new DoctorSpecialtyNotFoundException(assignmentId);
         }
 
         // STEP 3: Delete the doctor-specialty assignment.

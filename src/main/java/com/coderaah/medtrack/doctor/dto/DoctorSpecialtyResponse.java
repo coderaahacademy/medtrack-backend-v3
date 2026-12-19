@@ -17,12 +17,13 @@ public class DoctorSpecialtyResponse {
 
     // Create a response with assignment information
     public DoctorSpecialtyResponse(
-            Long doctorId,
             Long id,
+            Long doctorId,
             Long specialtyId,
             boolean primarySpecialty) {
-        this.doctorId = doctorId;
+
         this.id = id;
+        this.doctorId = doctorId;
         this.specialtyId = specialtyId;
         this.primarySpecialty = primarySpecialty;
     }

@@ -2,9 +2,11 @@ package com.coderaah.medtrack.doctor.service;
 import com.coderaah.medtrack.doctor.domain.DoctorProfile;
 import com.coderaah.medtrack.doctor.domain.DoctorRelationshipType;
 import com.coderaah.medtrack.doctor.domain.PatientDoctorRelationship;
+import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
 import com.coderaah.medtrack.doctor.repository.PatientDoctorRelationshipRepository;
 import com.coderaah.medtrack.patient.domain.PatientProfile;
+import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
@@ -32,23 +34,23 @@ public class PatientDoctorRelationshipService {
 
         //validate relationship type
         if(relationshipType == null){
-            throw new IllegalArgumentException("Relationship type is required");
+            throw new InvalidPatientDoctorRelationshipRequestException("Relationship type is required");
         }
         // validate patientId
         if(patientId == null){
-            throw new IllegalArgumentException("Patient ID is required");
+            throw new InvalidPatientDoctorRelationshipRequestException("Patient ID is required");
         }
 
         // validate doctorId
         if(doctorId == null){
-            throw new IllegalArgumentException("Doctor ID is required");
+            throw new InvalidPatientDoctorRelationshipRequestException("Doctor ID is required");
         }
         //step1: check patient existence
         PatientProfile patient = patientProfileRepository.findById(patientId)
-                .orElseThrow(() -> new IllegalArgumentException("Patient Not Found"));
+                .orElseThrow(() -> new PatientNotFoundException(patientId));
         // step2: check doctor existence
         DoctorProfile doctor = doctorProfileRepository.findById(doctorId)
-                .orElseThrow(()-> new IllegalArgumentException("Doctor Not Found"));
+                .orElseThrow(()-> new DoctorNotFoundException(doctorId));
 
         // step3: check if the relation between patient and doctor is family type
         if(relationshipType == DoctorRelationshipType.FAMILY_DOCTOR){
@@ -59,7 +61,7 @@ public class PatientDoctorRelationshipService {
 
             // Step 4: Prevent assigning a second active family doctor
             if (hasFamilyDoctor) {
-                throw new IllegalArgumentException(
+                throw new FamilyDoctorAlreadyExistsException(
                         "Patient already has an active family doctor"
                 );
             }
@@ -82,12 +84,12 @@ public class PatientDoctorRelationshipService {
 
         // first validate the patientId
         if(patientId == null){
-            throw new IllegalArgumentException("Patient ID is required");
+            throw new InvalidPatientDoctorRelationshipRequestException("Patient ID is required");
         }
 
         // second check if the patient exists
         if(!patientProfileRepository.existsById(patientId)){
-            throw new IllegalArgumentException("Patient Not Found");
+            throw new PatientNotFoundException(patientId);
         }
         // third :retrieve patient-doctor relationship
         return relationshipRepository.findByPatientId(patientId);
@@ -98,11 +100,11 @@ public class PatientDoctorRelationshipService {
     public List<PatientDoctorRelationship> getPatientsOfDoctor(Long doctorId){
         // first validate the doctorId
         if(doctorId == null){
-            throw new IllegalArgumentException("Doctor ID is required");
+            throw new InvalidPatientDoctorRelationshipRequestException("Doctor ID is required");
         }
         // second check if the doctor exists
         if(!doctorProfileRepository.existsById(doctorId)){
-            throw new IllegalArgumentException("Doctor Not Found");
+            throw new DoctorNotFoundException(doctorId);
         }
         // third :retrieve doctor-patient relationship
         return relationshipRepository.findByDoctorId(doctorId);
@@ -113,14 +115,14 @@ public class PatientDoctorRelationshipService {
     public PatientDoctorRelationship endPatientDoctorRelationship(Long relationshipId){
         // validate relationship ID
         if(relationshipId == null){
-            throw new IllegalArgumentException("Relationship ID is required");
+            throw new InvalidPatientDoctorRelationshipRequestException("Relationship ID is required");
         }
         // check if the relationship exists
         PatientDoctorRelationship relationship = relationshipRepository.findById(relationshipId)
-                .orElseThrow(() -> new IllegalArgumentException("Relationship Not Found"));
+                .orElseThrow(() -> new PatientDoctorRelationshipNotFoundException(relationshipId));
         // check if the relationship is active
         if(!relationship.isActive()){
-            throw new IllegalArgumentException("Relationship is already ended");
+            throw new RelationshipAlreadyEndedException("Relationship is already ended");
         }
         // end the relationship
         relationship.setActive(false);

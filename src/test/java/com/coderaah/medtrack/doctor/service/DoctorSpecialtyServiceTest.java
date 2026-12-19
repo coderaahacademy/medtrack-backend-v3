@@ -3,6 +3,7 @@ package com.coderaah.medtrack.doctor.service;
 import com.coderaah.medtrack.doctor.domain.DoctorProfile;
 import com.coderaah.medtrack.doctor.domain.DoctorSpecialty;
 import com.coderaah.medtrack.doctor.domain.Specialty;
+import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
 import com.coderaah.medtrack.doctor.repository.DoctorSpecialtyRepository;
 import com.coderaah.medtrack.doctor.repository.SpecialtyRepository;
@@ -62,7 +63,7 @@ public class DoctorSpecialtyServiceTest {
                 .thenReturn(true);
         // STEP 2: Act & Assert
         // Verify that the service rejects a duplicate specialty assignment.
-        assertThrows(IllegalArgumentException.class, () -> {
+        assertThrows(DuplicateDoctorSpecialtyException.class, () -> {
             doctorSpecialtyService.validateDoctorSpecialtyAssignment(
                     doctorId, specialtyId
             );
@@ -85,7 +86,7 @@ public class DoctorSpecialtyServiceTest {
 
         // STEP 3: Act & Assert
         // Verify that the service rejects a second primary specialty.
-        assertThrows(IllegalArgumentException.class, () -> {doctorSpecialtyService.validatePrimarySpecialty(doctorId, primarySpecialty);});
+        assertThrows(PrimarySpecialtyAlreadyExistsException.class, () -> {doctorSpecialtyService.validatePrimarySpecialty(doctorId, primarySpecialty);});
     }
 
 //    -------------------------------------------------------------------
@@ -160,7 +161,7 @@ public class DoctorSpecialtyServiceTest {
       // STEP 3: Act & Assert
       // Verify that the service rejects the assignment
      // when the doctor does not exist.
-      assertThrows(IllegalArgumentException.class, () -> {
+      assertThrows(DoctorNotFoundException.class, () -> {
           doctorSpecialtyService.assignDoctorSpecialty(
                   doctorId,
                   specialtyId,
@@ -199,7 +200,7 @@ void shouldRejectAssignmentWhenSpecialtyNotFound() {
     // STEP 5: Act & Assert
     // Verify that the service throws an exception
     // because the requested specialty does not exist.
-    assertThrows(IllegalArgumentException.class, () -> {
+    assertThrows(SpecialtyNotFoundException.class, () -> {
         doctorSpecialtyService.assignDoctorSpecialty(
                 doctorId,
                 specialtyId,
@@ -301,7 +302,7 @@ void shouldNotSaveDuplicateSpecialtyAssignment() {
 
     // STEP 5: Act & Assert
     // Verify that the service rejects the duplicate assignment.
-    assertThrows(IllegalArgumentException.class, () -> {
+    assertThrows(DuplicateDoctorSpecialtyException.class, () -> {
         doctorSpecialtyService.assignDoctorSpecialty(
                 doctorId,
                 specialtyId,
@@ -348,7 +349,7 @@ void shouldNotSaveSecondPrimarySpecialty() {
 
     // STEP 5: Act & Assert
     // Verify that the service rejects a second primary specialty.
-    assertThrows(IllegalArgumentException.class, () -> {
+    assertThrows(PrimarySpecialtyAlreadyExistsException.class, () -> {
         doctorSpecialtyService.assignDoctorSpecialty(
                 doctorId,
                 specialtyId,
@@ -387,22 +388,19 @@ void shouldRemoveDoctorSpecialty() {
 }
 //----------------------------------------------------------------------------
     // test when the relationship does not exist
-        @Test
-        void shouldRejectRemovalWhenAssignmentNotFound() {
-            when(doctorSpecialtyRepository.findById(99L))
-                    .thenReturn(Optional.empty());
+    @Test
+    void shouldRejectRemovalWhenAssignmentNotFound() {
 
-            // ACT & ASSERT: Verify that removing a missing assignment throws an exception.
-            assertThrows(IllegalArgumentException.class, () -> {
-                doctorSpecialtyService.removeDoctorSpecialty(5L, 99L);
+        when(doctorSpecialtyRepository.findById(99L))
+                .thenReturn(Optional.empty());
 
-                // ASSERT: Check that the repository's delete was never called.
-                verify(doctorSpecialtyRepository, never())
-                        .delete(any(DoctorSpecialty.class));
+        assertThrows(DoctorSpecialtyNotFoundException.class, () -> {
+            doctorSpecialtyService.removeDoctorSpecialty(5L, 99L);
+        });
 
-            });
-
-        }
+        verify(doctorSpecialtyRepository, never())
+                .delete(any(DoctorSpecialty.class));
+    }
 //        ----------------------------------------------------
     //test rejection when specialty assignment belong to another doctor
     @Test
@@ -421,7 +419,7 @@ void shouldRemoveDoctorSpecialty() {
                 .thenReturn(Optional.of(assignment));
 
         // ACT & ASSERT: Doctor 8 tries to remove doctor 5's assignment.
-        assertThrows(IllegalArgumentException.class, () -> {
+        assertThrows(DoctorSpecialtyNotFoundException.class, () -> {
             doctorSpecialtyService.removeDoctorSpecialty(8L, 10L);
         });
 

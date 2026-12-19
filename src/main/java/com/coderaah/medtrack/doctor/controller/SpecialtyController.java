@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import com.coderaah.medtrack.doctor.dto.CreateSpecialtyRequest;
 import java.util.List;
+import com.coderaah.medtrack.doctor.dto.SpecialtyResponse;
 
 
 @RestController
@@ -21,13 +22,32 @@ public class SpecialtyController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Specialty createSpecialty(@Valid @RequestBody CreateSpecialtyRequest request) {
+    public SpecialtyResponse createSpecialty(@Valid @RequestBody CreateSpecialtyRequest request) {
           Specialty specialty = new Specialty(request.getCode(), request.getName());
-        return specialtyService.createSpecialty(specialty);
+          Specialty savedSpecialty = specialtyService.createSpecialty(specialty);
+
+        return new SpecialtyResponse(
+                savedSpecialty.getId(),
+                savedSpecialty.getCode(),
+                savedSpecialty.getName(),
+                savedSpecialty.isActive(),
+                savedSpecialty.getCreatedAt(),
+                savedSpecialty.getUpdatedAt()
+        );
     }
 
     @GetMapping
-    public List<Specialty>getAllSpecialties() {
-        return specialtyService.getAllSpecialties();
+    public List<SpecialtyResponse>getAllSpecialties() {
+        return specialtyService.getAllSpecialties()
+                .stream()
+                .map(specialty -> new SpecialtyResponse(
+                        specialty.getId(),
+                        specialty.getCode(),
+                        specialty.getName(),
+                        specialty.isActive(),
+                        specialty.getCreatedAt(),
+                        specialty.getUpdatedAt()
+                ))
+                .toList();
     }
 }

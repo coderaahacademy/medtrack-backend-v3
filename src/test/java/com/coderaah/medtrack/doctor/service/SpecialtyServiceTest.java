@@ -2,6 +2,8 @@ package com.coderaah.medtrack.doctor.service;
 
 import com.coderaah.medtrack.doctor.domain.Specialty;
 import com.coderaah.medtrack.doctor.exception.DuplicateSpecialtyException;
+import com.coderaah.medtrack.doctor.exception.InvalidSpecialtyRequestException;
+import com.coderaah.medtrack.doctor.exception.SpecialtyNotFoundException;
 import com.coderaah.medtrack.doctor.repository.SpecialtyRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -98,7 +100,7 @@ public class SpecialtyServiceTest {
 
         //step2: act and assert
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidSpecialtyRequestException.class,
                 () -> specialtyService.createSpecialty(specialty)
                );
         // step3: verify repository was not used
@@ -112,7 +114,7 @@ public class SpecialtyServiceTest {
 
         //step2: act & assert
         assertThrows(
-                IllegalArgumentException.class,
+                InvalidSpecialtyRequestException.class,
                 () -> specialtyService.createSpecialty(specialty)
         );
         // Verify
@@ -145,7 +147,7 @@ public class SpecialtyServiceTest {
                 .thenReturn(Optional.empty());
         // Act & Assert
         assertThrows(
-                IllegalArgumentException.class,
+                SpecialtyNotFoundException.class,
                 () -> specialtyService.getSpecialtyById(specialtyId)
         );
 

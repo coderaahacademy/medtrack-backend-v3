@@ -1,6 +1,9 @@
 package com.coderaah.medtrack.doctor.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 public class AssignDoctorSpecialtyRequest {
+    @NotNull
     private Long specialtyId;
     private boolean primarySpecialty;
 
