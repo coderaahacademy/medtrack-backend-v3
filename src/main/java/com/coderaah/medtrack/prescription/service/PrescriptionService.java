@@ -1,10 +1,14 @@
 package com.coderaah.medtrack.prescription.service;
 
+import com.coderaah.medtrack.medication.domain.Medication;
+import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
+import com.coderaah.medtrack.medication.repository.MedicationRepository;
 import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionItem;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatusHistory;
 import com.coderaah.medtrack.prescription.dto.CreatePrescriptionRequest;
+import com.coderaah.medtrack.prescription.dto.PrescriptionItemRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionStatusHistoryResponse;
@@ -28,16 +32,19 @@ public class PrescriptionService {
     private final PrescriptionItemRepository itemRepository;
     private final PrescriptionStatusHistoryRepository historyRepository;
     private final VisitRepository visitRepository;
+    private final MedicationRepository medicationRepository;
 
     public PrescriptionService(
             PrescriptionRepository prescriptionRepository,
             PrescriptionItemRepository itemRepository,
             PrescriptionStatusHistoryRepository historyRepository,
-            VisitRepository visitRepository) {
+            VisitRepository visitRepository,
+            MedicationRepository medicationRepository) {
         this.prescriptionRepository = prescriptionRepository;
         this.itemRepository = itemRepository;
         this.historyRepository = historyRepository;
         this.visitRepository = visitRepository;
+        this.medicationRepository = medicationRepository;
     }
 
     @Transactional
@@ -47,6 +54,65 @@ public class PrescriptionService {
                         "Visit not found with id: " + visitId));
         var draft = new Prescription(visit, PrescriptionStatus.DRAFT, null, null, request.notes());
         return toResponse(prescriptionRepository.save(draft), List.of());
+    }
+
+    @Transactional
+    public PrescriptionItemResponse addItem(Long prescriptionId, PrescriptionItemRequest request) {
+        Prescription prescription = requireDraftForUpdate(prescriptionId);
+        Medication medication = requireActiveMedication(request.medicationId());
+        var item = new PrescriptionItem(
+                prescription, medication, request.dosage(), request.frequency(), request.route(),
+                request.durationDays(), request.quantityPrescribed(), request.instructions());
+        return toItemResponse(itemRepository.save(item));
+    }
+
+    @Transactional
+    public PrescriptionItemResponse updateItem(Long prescriptionId, Long itemId, PrescriptionItemRequest request) {
+        requireDraftForUpdate(prescriptionId);
+        PrescriptionItem item = requireItem(prescriptionId, itemId);
+        item.setMedication(requireActiveMedication(request.medicationId()));
+        item.setDosage(request.dosage());
+        item.setFrequency(request.frequency());
+        item.setRoute(request.route());
+        item.setDurationDays(request.durationDays());
+        item.setQuantityPrescribed(request.quantityPrescribed());
+        item.setInstructions(request.instructions());
+        return toItemResponse(item);
+    }
+
+    @Transactional
+    public void removeItem(Long prescriptionId, Long itemId) {
+        requireDraftForUpdate(prescriptionId);
+        itemRepository.delete(requireItem(prescriptionId, itemId));
+    }
+
+    private Prescription requireDraftForUpdate(Long id) {
+        Prescription prescription = requirePrescriptionForUpdate(id);
+        if (prescription.getStatus() != PrescriptionStatus.DRAFT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Prescription must be a draft");
+        }
+        return prescription;
+    }
+
+    private Prescription requirePrescriptionForUpdate(Long id) {
+        return prescriptionRepository.findForUpdateById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Prescription not found with id: " + id));
+    }
+
+    private PrescriptionItem requireItem(Long prescriptionId, Long itemId) {
+        return itemRepository.findByIdAndPrescription_Id(itemId, prescriptionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Prescription item not found with id: " + itemId));
+    }
+
+    private Medication requireActiveMedication(Long id) {
+        Medication medication = medicationRepository.findById(id)
+                .orElseThrow(() -> new MedicationNotFoundException(id));
+        if (!medication.isActive()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Medication must be active");
+        }
+        return medication;
     }
 
     @Transactional(readOnly = true)

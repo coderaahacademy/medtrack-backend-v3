@@ -1,10 +1,13 @@
 package com.coderaah.medtrack.prescription;
 
 import com.coderaah.medtrack.medication.domain.Medication;
+import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
+import com.coderaah.medtrack.medication.repository.MedicationRepository;
 import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionItem;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
 import com.coderaah.medtrack.prescription.dto.CreatePrescriptionRequest;
+import com.coderaah.medtrack.prescription.dto.PrescriptionItemRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -44,6 +48,9 @@ class PrescriptionServiceTest {
 
     @Mock
     private VisitRepository visitRepository;
+
+    @Mock
+    private MedicationRepository medicationRepository;
 
     @InjectMocks
     private PrescriptionService prescriptionService;
@@ -77,6 +84,76 @@ class PrescriptionServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
         verifyNoInteractions(prescriptionRepository);
+    }
+
+    @Test
+    void addsAndUpdatesActiveMedicationInDraft() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.DRAFT, null);
+        var medication = new Medication();
+        medication.setId(7L);
+        var request = new PrescriptionItemRequest(7L, "New dose", "Daily", "Oral", 5, 2, "Instructions");
+        var existingItem = new PrescriptionItem(prescription, medication, "Old dose", "Weekly", 1);
+        existingItem.setId(3L);
+
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+        when(medicationRepository.findById(7L)).thenReturn(Optional.of(medication));
+        when(itemRepository.findByIdAndPrescription_Id(3L, 1L)).thenReturn(Optional.of(existingItem));
+        when(itemRepository.save(any(PrescriptionItem.class))).thenAnswer(invocation -> {
+            PrescriptionItem item = invocation.getArgument(0);
+            assertEquals(prescription, item.getPrescription());
+            item.setId(4L);
+            return item;
+        });
+
+        assertEquals(new PrescriptionItemResponse(4L, 7L, "New dose", "Daily", "Oral", 5, 2, "Instructions"),
+                prescriptionService.addItem(1L, request));
+        assertEquals(new PrescriptionItemResponse(3L, 7L, "New dose", "Daily", "Oral", 5, 2, "Instructions"),
+                prescriptionService.updateItem(1L, 3L, request));
+    }
+
+    @Test
+    void removesOnlyItemsOwnedByTheDraft() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.DRAFT, null);
+        var item = new PrescriptionItem();
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+        when(itemRepository.findByIdAndPrescription_Id(3L, 1L)).thenReturn(Optional.of(item));
+
+        prescriptionService.removeItem(1L, 3L);
+        verify(itemRepository).delete(item);
+
+        var error = assertThrows(ResponseStatusException.class, () -> prescriptionService.removeItem(1L, 4L));
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+    }
+
+    @Test
+    void rejectsMissingAndInactiveMedications() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.DRAFT, null);
+        var inactiveMedication = new Medication();
+        inactiveMedication.setActive(false);
+        var request = new PrescriptionItemRequest(7L, "Test dose", "Daily", null, null, 2, null);
+
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+        when(medicationRepository.findById(7L)).thenReturn(Optional.empty(), Optional.of(inactiveMedication));
+
+        assertThrows(MedicationNotFoundException.class, () -> prescriptionService.addItem(1L, request));
+        var error = assertThrows(ResponseStatusException.class, () -> prescriptionService.addItem(1L, request));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(itemRepository);
+    }
+
+    @Test
+    void rejectsAllItemEditsAfterIssue() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.ISSUED, LocalDateTime.now());
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+        var request = new PrescriptionItemRequest(7L, "Test dose", "Daily", null, null, 2, null);
+
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> prescriptionService.addItem(1L, request)).getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> prescriptionService.updateItem(1L, 3L, request)).getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> prescriptionService.removeItem(1L, 3L)).getStatusCode());
+        verifyNoInteractions(itemRepository, medicationRepository);
     }
 
     @Test

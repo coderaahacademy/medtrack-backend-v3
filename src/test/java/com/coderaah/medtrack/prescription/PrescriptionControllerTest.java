@@ -3,6 +3,7 @@ package com.coderaah.medtrack.prescription;
 import com.coderaah.medtrack.prescription.controller.PrescriptionController;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
 import com.coderaah.medtrack.prescription.dto.CreatePrescriptionRequest;
+import com.coderaah.medtrack.prescription.dto.PrescriptionItemRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionStatusHistoryResponse;
@@ -14,13 +15,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -83,6 +89,45 @@ class PrescriptionControllerTest {
 
         mockMvc.perform(post("/api/visits/{visitId}/prescriptions", 99L))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void addsUpdatesAndRemovesDraftItemsThroughTheItemEndpoints() throws Exception {
+        var request = new PrescriptionItemRequest(7L, "Test dose", "Daily", null, null, 2, null);
+        var response = new PrescriptionItemResponse(3L, 7L, "Test dose", "Daily", null, null, 2, null);
+        when(prescriptionService.addItem(1L, request)).thenReturn(response);
+        when(prescriptionService.updateItem(1L, 3L, request)).thenReturn(response);
+        String body = """
+                {"medicationId":7,"dosage":"Test dose","frequency":"Daily","quantityPrescribed":2}
+                """;
+
+        mockMvc.perform(post("/api/prescriptions/1/items").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(3));
+        mockMvc.perform(put("/api/prescriptions/1/items/3").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantityPrescribed").value(2));
+        mockMvc.perform(delete("/api/prescriptions/1/items/3"))
+                .andExpect(status().isNoContent());
+
+        verify(prescriptionService).removeItem(1L, 3L);
+    }
+
+    @Test
+    void rejectsInvalidItemFields() throws Exception {
+        String body = """
+                {"dosage":" ","frequency":" ","quantityPrescribed":0,"durationDays":-1}
+                """;
+
+        mockMvc.perform(post("/api/prescriptions/1/items").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.medicationId").exists())
+                .andExpect(jsonPath("$.details.dosage").exists())
+                .andExpect(jsonPath("$.details.frequency").exists())
+                .andExpect(jsonPath("$.details.quantityPrescribed").exists())
+                .andExpect(jsonPath("$.details.durationDays").exists());
+
+        verifyNoInteractions(prescriptionService);
     }
 
     @Test
