@@ -4,12 +4,14 @@ import com.coderaah.medtrack.medication.domain.Medication;
 import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionItem;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
+import com.coderaah.medtrack.prescription.dto.CreatePrescriptionRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionRepository;
 import com.coderaah.medtrack.prescription.service.PrescriptionService;
 import com.coderaah.medtrack.visit.domain.Visit;
+import com.coderaah.medtrack.visit.repository.VisitRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,9 +21,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -35,8 +42,42 @@ class PrescriptionServiceTest {
     @Mock
     private PrescriptionItemRepository itemRepository;
 
+    @Mock
+    private VisitRepository visitRepository;
+
     @InjectMocks
     private PrescriptionService prescriptionService;
+
+    @Test
+    void savesDraftWithVisitAndWithoutIssueTimestamp() {
+        var visit = new Visit();
+        visit.setId(10L);
+        when(visitRepository.findById(10L)).thenReturn(Optional.of(visit));
+        when(prescriptionRepository.save(any(Prescription.class))).thenAnswer(invocation -> {
+            Prescription draft = invocation.getArgument(0);
+            assertEquals(visit, draft.getVisit());
+            assertEquals(PrescriptionStatus.DRAFT, draft.getStatus());
+            assertNull(draft.getIssuedAt());
+            draft.setId(1L);
+            return draft;
+        });
+
+        var result = prescriptionService.createDraft(10L, new CreatePrescriptionRequest("Test notes"));
+
+        assertEquals(new PrescriptionResponse(1L, 10L, PrescriptionStatus.DRAFT,
+                "Test notes", null, null, List.of()), result);
+    }
+
+    @Test
+    void rejectsDraftCreationForUnknownVisit() {
+        when(visitRepository.findById(99L)).thenReturn(Optional.empty());
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> prescriptionService.createDraft(99L, new CreatePrescriptionRequest(null)));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        verifyNoInteractions(prescriptionRepository);
+    }
 
     @Test
     void mapsPrescriptionAndItemsToResponse() {

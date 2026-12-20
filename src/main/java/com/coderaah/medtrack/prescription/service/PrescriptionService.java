@@ -2,19 +2,24 @@ package com.coderaah.medtrack.prescription.service;
 
 import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionItem;
+import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatusHistory;
+import com.coderaah.medtrack.prescription.dto.CreatePrescriptionRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionStatusHistoryResponse;
 import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionStatusHistoryRepository;
+import com.coderaah.medtrack.visit.repository.VisitRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class PrescriptionService {
@@ -22,14 +27,26 @@ public class PrescriptionService {
     private final PrescriptionRepository prescriptionRepository;
     private final PrescriptionItemRepository itemRepository;
     private final PrescriptionStatusHistoryRepository historyRepository;
+    private final VisitRepository visitRepository;
 
     public PrescriptionService(
             PrescriptionRepository prescriptionRepository,
             PrescriptionItemRepository itemRepository,
-            PrescriptionStatusHistoryRepository historyRepository) {
+            PrescriptionStatusHistoryRepository historyRepository,
+            VisitRepository visitRepository) {
         this.prescriptionRepository = prescriptionRepository;
         this.itemRepository = itemRepository;
         this.historyRepository = historyRepository;
+        this.visitRepository = visitRepository;
+    }
+
+    @Transactional
+    public PrescriptionResponse createDraft(Long visitId, CreatePrescriptionRequest request) {
+        var visit = visitRepository.findById(visitId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Visit not found with id: " + visitId));
+        var draft = new Prescription(visit, PrescriptionStatus.DRAFT, null, null, request.notes());
+        return toResponse(prescriptionRepository.save(draft), List.of());
     }
 
     @Transactional(readOnly = true)

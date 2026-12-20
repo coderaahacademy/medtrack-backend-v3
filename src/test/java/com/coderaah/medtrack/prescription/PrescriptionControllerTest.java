@@ -2,6 +2,7 @@ package com.coderaah.medtrack.prescription;
 
 import com.coderaah.medtrack.prescription.controller.PrescriptionController;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
+import com.coderaah.medtrack.prescription.dto.CreatePrescriptionRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionStatusHistoryResponse;
@@ -12,11 +13,15 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -54,6 +59,29 @@ class PrescriptionControllerTest {
         when(prescriptionService.getPrescription(99L)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/prescriptions/{id}", 99L))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createsDraftWithoutNotesOrIssueTimestamp() throws Exception {
+        var response = new PrescriptionResponse(
+                1L, 10L, PrescriptionStatus.DRAFT, null, null, null, List.of());
+        when(prescriptionService.createDraft(10L, new CreatePrescriptionRequest(null)))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/visits/{visitId}/prescriptions", 10L))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/prescriptions/1"))
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.issuedAt").doesNotExist());
+    }
+
+    @Test
+    void returnsNotFoundWhenCreatingDraftForUnknownVisit() throws Exception {
+        when(prescriptionService.createDraft(99L, new CreatePrescriptionRequest(null)))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        mockMvc.perform(post("/api/visits/{visitId}/prescriptions", 99L))
                 .andExpect(status().isNotFound());
     }
 
