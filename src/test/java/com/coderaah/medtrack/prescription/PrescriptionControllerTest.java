@@ -4,7 +4,9 @@ import com.coderaah.medtrack.prescription.controller.PrescriptionController;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
+import com.coderaah.medtrack.prescription.dto.PrescriptionStatusHistoryResponse;
 import com.coderaah.medtrack.prescription.service.PrescriptionService;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,44 @@ class PrescriptionControllerTest {
         when(prescriptionService.getPrescription(99L)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/prescriptions/{id}", 99L))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void returnsStatusHistoryForExistingPrescription() throws Exception {
+        var transition = new PrescriptionStatusHistoryResponse(
+                PrescriptionStatus.DRAFT,
+                PrescriptionStatus.ISSUED,
+                LocalDateTime.of(2026, 12, 20, 10, 0),
+                "Issued during visit",
+                7L);
+        when(prescriptionService.getPrescriptionHistory(1L))
+                .thenReturn(Optional.of(List.of(transition)));
+
+        mockMvc.perform(get("/api/prescriptions/{id}/history", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].previousStatus").value("DRAFT"))
+                .andExpect(jsonPath("$[0].newStatus").value("ISSUED"))
+                .andExpect(jsonPath("$[0].changedAt").exists())
+                .andExpect(jsonPath("$[0].reason").value("Issued during visit"))
+                .andExpect(jsonPath("$[0].changedByUserId").value(7));
+    }
+
+    @Test
+    void returnsEmptyHistoryForExistingPrescriptionWithoutTransitions() throws Exception {
+        when(prescriptionService.getPrescriptionHistory(1L)).thenReturn(Optional.of(List.of()));
+
+        mockMvc.perform(get("/api/prescriptions/{id}/history", 1L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void returnsNotFoundForHistoryOfMissingPrescription() throws Exception {
+        when(prescriptionService.getPrescriptionHistory(99L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/prescriptions/{id}/history", 99L))
                 .andExpect(status().isNotFound());
     }
 }
