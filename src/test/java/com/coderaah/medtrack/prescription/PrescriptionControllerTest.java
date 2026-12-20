@@ -8,6 +8,7 @@ import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionStatusHistoryResponse;
 import com.coderaah.medtrack.prescription.service.PrescriptionService;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -159,6 +161,52 @@ class PrescriptionControllerTest {
         mockMvc.perform(get("/api/patients/{patientId}/prescriptions", 5L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void issuesPrescriptionWithExpiryAndPrincipal() throws Exception {
+        var expiry = LocalDate.now().plusDays(7);
+        var response = new PrescriptionResponse(
+                1L, 10L, PrescriptionStatus.ISSUED, null, LocalDateTime.now(), expiry, List.of());
+        when(prescriptionService.issue(1L, expiry, "doctor@example.test")).thenReturn(response);
+
+        mockMvc.perform(patch("/api/prescriptions/1/issue")
+                        .principal(() -> "doctor@example.test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expiresAt":"%s"}
+                                """.formatted(expiry)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ISSUED"))
+                .andExpect(jsonPath("$.issuedAt").exists());
+    }
+
+    @Test
+    void cancelsPrescriptionWithReason() throws Exception {
+        var response = new PrescriptionResponse(
+                1L, 10L, PrescriptionStatus.CANCELLED, null, null, null, List.of());
+        when(prescriptionService.cancel(1L, "Test reason", null)).thenReturn(response);
+
+        mockMvc.perform(patch("/api/prescriptions/1/cancel")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason":"Test reason"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void rejectsBlankCancellationReason() throws Exception {
+        mockMvc.perform(patch("/api/prescriptions/1/cancel")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason":" "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.reason").exists());
+
+        verifyNoInteractions(prescriptionService);
     }
 
     @Test

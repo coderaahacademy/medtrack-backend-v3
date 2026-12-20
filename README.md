@@ -37,3 +37,14 @@ With Java 21, compile the project using the Maven Wrapper.
 ```bash
 ./mvnw clean compile
 ```
+
+## Upgrading an existing prescription schema
+
+Apply these PostgreSQL changes to databases created with the earlier prescription mappings. Drafts have no issue timestamp, and status history can record a transition when no authenticated account is available.
+
+```sql
+BEGIN;
+ALTER TABLE prescriptions ALTER COLUMN issued_at DROP NOT NULL;
+ALTER TABLE prescription_status_history ALTER COLUMN changed_by_user_id DROP NOT NULL;
+COMMIT;
+```

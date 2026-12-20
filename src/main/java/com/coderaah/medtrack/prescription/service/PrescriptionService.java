@@ -1,5 +1,7 @@
 package com.coderaah.medtrack.prescription.service;
 
+import com.coderaah.medtrack.identity.domain.UserAccount;
+import com.coderaah.medtrack.identity.repository.UserAccountRepository;
 import com.coderaah.medtrack.medication.domain.Medication;
 import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
 import com.coderaah.medtrack.medication.repository.MedicationRepository;
@@ -16,6 +18,8 @@ import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionStatusHistoryRepository;
 import com.coderaah.medtrack.visit.repository.VisitRepository;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,18 +37,21 @@ public class PrescriptionService {
     private final PrescriptionStatusHistoryRepository historyRepository;
     private final VisitRepository visitRepository;
     private final MedicationRepository medicationRepository;
+    private final UserAccountRepository userAccountRepository;
 
     public PrescriptionService(
             PrescriptionRepository prescriptionRepository,
             PrescriptionItemRepository itemRepository,
             PrescriptionStatusHistoryRepository historyRepository,
             VisitRepository visitRepository,
-            MedicationRepository medicationRepository) {
+            MedicationRepository medicationRepository,
+            UserAccountRepository userAccountRepository) {
         this.prescriptionRepository = prescriptionRepository;
         this.itemRepository = itemRepository;
         this.historyRepository = historyRepository;
         this.visitRepository = visitRepository;
         this.medicationRepository = medicationRepository;
+        this.userAccountRepository = userAccountRepository;
     }
 
     @Transactional
@@ -84,6 +91,58 @@ public class PrescriptionService {
     public void removeItem(Long prescriptionId, Long itemId) {
         requireDraftForUpdate(prescriptionId);
         itemRepository.delete(requireItem(prescriptionId, itemId));
+    }
+
+    @Transactional
+    public PrescriptionResponse issue(Long id, LocalDate expiresAt, String actorEmail) {
+        Prescription prescription = requireDraftForUpdate(id);
+        List<PrescriptionItem> items = itemRepository.findAllByPrescription_Id(id);
+        if (items.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Prescription must contain at least one item");
+        }
+
+        LocalDateTime issuedAt = LocalDateTime.now();
+        LocalDate expiry = expiresAt == null ? prescription.getExpiresAt() : expiresAt;
+        if (expiry != null && expiry.isBefore(issuedAt.toLocalDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expiration date cannot precede issue date");
+        }
+
+        prescription.setIssuedAt(issuedAt);
+        prescription.setExpiresAt(expiry);
+        recordTransition(prescription, PrescriptionStatus.ISSUED, issuedAt, null, actorEmail);
+        return toResponse(prescription, items);
+    }
+
+    @Transactional
+    public PrescriptionResponse cancel(Long id, String reason, String actorEmail) {
+        Prescription prescription = requirePrescriptionForUpdate(id);
+        LocalDateTime cancelledAt = LocalDateTime.now();
+        PrescriptionStatus status = effectiveStatus(prescription, cancelledAt.toLocalDate());
+        if (status != PrescriptionStatus.DRAFT && status != PrescriptionStatus.ISSUED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot cancel a prescription with status " + status);
+        }
+
+        prescription.setCancelledAt(cancelledAt);
+        prescription.setCancellationReason(reason);
+        recordTransition(prescription, PrescriptionStatus.CANCELLED, cancelledAt, reason, actorEmail);
+        return toResponse(prescription, itemRepository.findAllByPrescription_Id(id));
+    }
+
+    private void recordTransition(Prescription prescription, PrescriptionStatus newStatus,
+            LocalDateTime changedAt, String reason, String actorEmail) {
+        UserAccount actor = actorEmail == null ? null : userAccountRepository.findByEmail(actorEmail).orElse(null);
+        var history = new PrescriptionStatusHistory(prescription, prescription.getStatus(), newStatus, actor, reason);
+        history.setChangedAt(changedAt);
+        prescription.setStatus(newStatus);
+        historyRepository.save(history);
+    }
+
+    private PrescriptionStatus effectiveStatus(Prescription prescription, LocalDate date) {
+        LocalDate expiry = prescription.getExpiresAt();
+        if (prescription.getStatus() == PrescriptionStatus.ISSUED && expiry != null && expiry.isBefore(date)) {
+            return PrescriptionStatus.EXPIRED;
+        }
+        return prescription.getStatus();
     }
 
     private Prescription requireDraftForUpdate(Long id) {
@@ -152,7 +211,7 @@ public class PrescriptionService {
         return new PrescriptionResponse(
                 prescription.getId(),
                 prescription.getVisit().getId(),
-                prescription.getStatus(),
+                effectiveStatus(prescription, LocalDate.now()),
                 prescription.getNotes(),
                 prescription.getIssuedAt(),
                 prescription.getExpiresAt(),

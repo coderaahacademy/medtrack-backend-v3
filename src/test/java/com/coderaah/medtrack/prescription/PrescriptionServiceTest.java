@@ -1,17 +1,21 @@
 package com.coderaah.medtrack.prescription;
 
+import com.coderaah.medtrack.identity.domain.UserAccount;
+import com.coderaah.medtrack.identity.repository.UserAccountRepository;
 import com.coderaah.medtrack.medication.domain.Medication;
 import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
 import com.coderaah.medtrack.medication.repository.MedicationRepository;
 import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionItem;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatus;
+import com.coderaah.medtrack.prescription.domain.PrescriptionStatusHistory;
 import com.coderaah.medtrack.prescription.dto.CreatePrescriptionRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionRepository;
+import com.coderaah.medtrack.prescription.repository.PrescriptionStatusHistoryRepository;
 import com.coderaah.medtrack.prescription.service.PrescriptionService;
 import com.coderaah.medtrack.visit.domain.Visit;
 import com.coderaah.medtrack.visit.repository.VisitRepository;
@@ -21,6 +25,9 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,6 +35,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +59,12 @@ class PrescriptionServiceTest {
 
     @Mock
     private MedicationRepository medicationRepository;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private PrescriptionStatusHistoryRepository historyRepository;
 
     @InjectMocks
     private PrescriptionService prescriptionService;
@@ -157,9 +171,128 @@ class PrescriptionServiceTest {
     }
 
     @Test
+    void issuesDraftWithItemsAndRecordsActorAndTimestamp() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.DRAFT, null);
+        var medication = new Medication();
+        var item = new PrescriptionItem(prescription, medication, "Test dose", "Daily", 2);
+        var actor = new UserAccount();
+        var expiry = LocalDate.now().plusDays(1);
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+        when(itemRepository.findAllByPrescription_Id(1L)).thenReturn(List.of(item));
+        when(userAccountRepository.findByEmail("doctor@example.test")).thenReturn(Optional.of(actor));
+
+        var response = prescriptionService.issue(1L, expiry, "doctor@example.test");
+
+        assertEquals(PrescriptionStatus.ISSUED, response.status());
+        assertNotNull(response.issuedAt());
+        assertEquals(expiry, response.expiresAt());
+        assertEquals(1, response.items().size());
+        var history = savedHistory();
+        assertEquals(prescription, history.getPrescription());
+        assertEquals(PrescriptionStatus.DRAFT, history.getOldStatus());
+        assertEquals(PrescriptionStatus.ISSUED, history.getNewStatus());
+        assertEquals(response.issuedAt(), history.getChangedAt());
+        assertEquals(actor, history.getChangedByUser());
+    }
+
+    @Test
+    void rejectsIssuingEmptyDraft() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.DRAFT, null);
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+        when(itemRepository.findAllByPrescription_Id(1L)).thenReturn(List.of());
+
+        var error = assertThrows(ResponseStatusException.class, () -> prescriptionService.issue(1L, null, null));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertNull(prescription.getIssuedAt());
+        verifyNoInteractions(historyRepository);
+    }
+
+    @Test
+    void rejectsExpiryBeforeIssueDate() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.DRAFT, null);
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+        when(itemRepository.findAllByPrescription_Id(1L)).thenReturn(List.of(new PrescriptionItem()));
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> prescriptionService.issue(1L, LocalDate.now().minusDays(1), null));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(PrescriptionStatus.DRAFT, prescription.getStatus());
+        verifyNoInteractions(historyRepository);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PrescriptionStatus.class, names = "DRAFT", mode = EnumSource.Mode.EXCLUDE)
+    void rejectsIssuingAnyNonDraftStatus(PrescriptionStatus status) {
+        var prescription = new Prescription(new Visit(), status, null);
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+
+        var error = assertThrows(ResponseStatusException.class, () -> prescriptionService.issue(1L, null, null));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verifyNoInteractions(itemRepository, historyRepository);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PrescriptionStatus.class, names = {"DRAFT", "ISSUED"})
+    void cancelsDraftOrIssuedPrescriptionAndRecordsReason(PrescriptionStatus status) {
+        var prescription = new Prescription(new Visit(), status, null);
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+
+        var response = prescriptionService.cancel(1L, "Test reason", null);
+
+        assertEquals(PrescriptionStatus.CANCELLED, response.status());
+        assertNotNull(prescription.getCancelledAt());
+        assertEquals("Test reason", prescription.getCancellationReason());
+        var history = savedHistory();
+        assertEquals(status, history.getOldStatus());
+        assertEquals(PrescriptionStatus.CANCELLED, history.getNewStatus());
+        assertEquals(prescription.getCancelledAt(), history.getChangedAt());
+        assertEquals("Test reason", history.getReason());
+        assertNull(history.getChangedByUser());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = PrescriptionStatus.class, names = {"DRAFT", "ISSUED"}, mode = EnumSource.Mode.EXCLUDE)
+    void rejectsCancellationFromOtherStatuses(PrescriptionStatus status) {
+        var prescription = new Prescription(new Visit(), status, null);
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+
+        var error = assertThrows(ResponseStatusException.class,
+                () -> prescriptionService.cancel(1L, "Test reason", null));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertNull(prescription.getCancelledAt());
+        verifyNoInteractions(historyRepository);
+    }
+
+    @Test
+    void displaysPastExpiryAsExpiredAndRejectsCancellation() {
+        var prescription = new Prescription(new Visit(), PrescriptionStatus.ISSUED,
+                LocalDateTime.now().minusDays(2), LocalDate.now().minusDays(1), null);
+        prescription.setId(1L);
+        when(prescriptionRepository.findById(1L)).thenReturn(Optional.of(prescription));
+        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
+
+        assertEquals(PrescriptionStatus.EXPIRED, prescriptionService.getPrescription(1L).orElseThrow().status());
+        var error = assertThrows(ResponseStatusException.class,
+                () -> prescriptionService.cancel(1L, "Test reason", null));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verifyNoInteractions(historyRepository);
+    }
+
+    private PrescriptionStatusHistory savedHistory() {
+        var captor = ArgumentCaptor.forClass(PrescriptionStatusHistory.class);
+        verify(historyRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    @Test
     void mapsPrescriptionAndItemsToResponse() {
         var issuedAt = LocalDateTime.of(2026, 12, 20, 10, 0);
-        var expiresAt = LocalDate.of(2026, 12, 27);
+        var expiresAt = LocalDate.now().plusDays(7);
         var prescription = mock(Prescription.class);
         var visit = mock(Visit.class);
         var item = mock(PrescriptionItem.class);
