@@ -58,6 +58,37 @@ class PrescriptionControllerTest {
     }
 
     @Test
+    void listsPrescriptionsForVisit() throws Exception {
+        var response = new PrescriptionResponse(
+                1L, 10L, PrescriptionStatus.DRAFT, null, null, null, List.of());
+        when(prescriptionService.getVisitPrescriptions(10L)).thenReturn(List.of(response));
+
+        mockMvc.perform(get("/api/visits/{visitId}/prescriptions", 10L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1));
+    }
+
+    @Test
+    void listsPrescriptionsForPatient() throws Exception {
+        var response = new PrescriptionResponse(
+                2L, 20L, PrescriptionStatus.DRAFT, null, null, null, List.of());
+        when(prescriptionService.getPatientPrescriptions(5L)).thenReturn(List.of(response));
+
+        mockMvc.perform(get("/api/patients/{patientId}/prescriptions", 5L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].visitId").value(20));
+    }
+
+    @Test
+    void returnsAnEmptyListWhenThePatientHasNoPrescriptions() throws Exception {
+        when(prescriptionService.getPatientPrescriptions(5L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/patients/{patientId}/prescriptions", 5L))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void returnsStatusHistoryForExistingPrescription() throws Exception {
         var transition = new PrescriptionStatusHistoryResponse(
                 PrescriptionStatus.DRAFT,

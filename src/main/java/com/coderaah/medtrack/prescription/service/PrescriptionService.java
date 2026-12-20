@@ -1,5 +1,6 @@
 package com.coderaah.medtrack.prescription.service;
 
+import com.coderaah.medtrack.prescription.domain.Prescription;
 import com.coderaah.medtrack.prescription.domain.PrescriptionItem;
 import com.coderaah.medtrack.prescription.domain.PrescriptionStatusHistory;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
@@ -9,7 +10,9 @@ import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionStatusHistoryRepository;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,22 +34,46 @@ public class PrescriptionService {
 
     @Transactional(readOnly = true)
     public Optional<PrescriptionResponse> getPrescription(Long id) {
-        return prescriptionRepository.findById(id).map(prescription -> {
-            List<PrescriptionItemResponse> items = itemRepository
-                    .findAllByPrescription_Id(prescription.getId())
-                    .stream()
-                    .map(this::toItemResponse)
-                    .toList();
+        return prescriptionRepository.findById(id)
+                .map(prescription -> toResponse(prescription, itemRepository.findAllByPrescription_Id(id)));
+    }
 
-            return new PrescriptionResponse(
-                    prescription.getId(),
-                    prescription.getVisit().getId(),
-                    prescription.getStatus(),
-                    prescription.getNotes(),
-                    prescription.getIssuedAt(),
-                    prescription.getExpiresAt(),
-                    items);
-        });
+    @Transactional(readOnly = true)
+    public List<PrescriptionResponse> getVisitPrescriptions(Long visitId) {
+        return toResponses(prescriptionRepository.findAllByVisit_Id(visitId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PrescriptionResponse> getPatientPrescriptions(Long patientId) {
+        return toResponses(prescriptionRepository.findAllByVisit_Patient_Id(patientId));
+    }
+
+    private List<PrescriptionResponse> toResponses(List<Prescription> prescriptions) {
+        if (prescriptions.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = prescriptions.stream().map(Prescription::getId).toList();
+        Map<Long, List<PrescriptionItem>> itemsByPrescription = itemRepository
+                .findAllByPrescription_IdIn(ids)
+                .stream()
+                .collect(Collectors.groupingBy(item -> item.getPrescription().getId()));
+
+        return prescriptions.stream()
+                .map(prescription -> toResponse(prescription,
+                        itemsByPrescription.getOrDefault(prescription.getId(), List.of())))
+                .toList();
+    }
+
+    private PrescriptionResponse toResponse(Prescription prescription, List<PrescriptionItem> items) {
+        return new PrescriptionResponse(
+                prescription.getId(),
+                prescription.getVisit().getId(),
+                prescription.getStatus(),
+                prescription.getNotes(),
+                prescription.getIssuedAt(),
+                prescription.getExpiresAt(),
+                items.stream().map(this::toItemResponse).toList());
     }
 
     @Transactional(readOnly = true)

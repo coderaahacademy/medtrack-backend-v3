@@ -78,6 +78,36 @@ class PrescriptionServiceTest {
     }
 
     @Test
+    void groupsItemsByPrescriptionWhenListingPatientPrescriptions() {
+        var visit = new Visit();
+        visit.setId(10L);
+        var first = new Prescription(visit, PrescriptionStatus.DRAFT, null);
+        first.setId(1L);
+        var second = new Prescription(visit, PrescriptionStatus.DRAFT, null);
+        second.setId(2L);
+        var medication = new Medication();
+        medication.setId(7L);
+        var item = new PrescriptionItem(second, medication, "Test dosage", "Test frequency", 2);
+
+        when(prescriptionRepository.findAllByVisit_Patient_Id(5L)).thenReturn(List.of(first, second));
+        when(itemRepository.findAllByPrescription_IdIn(List.of(1L, 2L))).thenReturn(List.of(item));
+
+        var responses = prescriptionService.getPatientPrescriptions(5L);
+
+        assertEquals(2, responses.size());
+        assertTrue(responses.getFirst().items().isEmpty());
+        assertEquals(7L, responses.getLast().items().getFirst().medicationId());
+    }
+
+    @Test
+    void returnsAnEmptyVisitListWithoutQueryingItems() {
+        when(prescriptionRepository.findAllByVisit_Id(10L)).thenReturn(List.of());
+
+        assertTrue(prescriptionService.getVisitPrescriptions(10L).isEmpty());
+        verifyNoInteractions(itemRepository);
+    }
+
+    @Test
     void returnsEmptyWithoutLoadingItemsWhenPrescriptionDoesNotExist() {
         when(prescriptionRepository.findById(99L)).thenReturn(Optional.empty());
 
