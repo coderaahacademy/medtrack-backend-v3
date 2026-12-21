@@ -1,4 +1,5 @@
 package com.coderaah.medtrack.common.exception;
+
 import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.patient.exception.AllergyNotFoundException;
 import com.coderaah.medtrack.patient.exception.ConditionNotFoundException;
