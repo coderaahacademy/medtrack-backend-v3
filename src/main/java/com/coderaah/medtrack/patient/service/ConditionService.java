@@ -1,7 +1,13 @@
 package com.coderaah.medtrack.patient.service;
 
+import com.coderaah.medtrack.patient.domain.PatientCondition;
+import com.coderaah.medtrack.patient.domain.PatientProfile;
+import com.coderaah.medtrack.patient.dto.ConditionRequest;
+import com.coderaah.medtrack.patient.dto.ConditionResponse;
+import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientConditionRepository;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -12,5 +18,33 @@ public class ConditionService {
     public ConditionService(PatientConditionRepository conditionRepository, PatientProfileRepository patientRepository) {
         this.conditionRepository = conditionRepository;
         this.patientRepository = patientRepository;
+    }
+
+    @Transactional
+    public ConditionResponse createCondition(Long patientId, ConditionRequest request) {
+        PatientProfile profile = patientRepository.findById(patientId)
+                .orElseThrow(() -> new PatientNotFoundException(patientId));
+
+        PatientCondition condition = new PatientCondition(
+                profile,
+                request.conditionName(),
+                request.status()
+        );
+        condition.setConditionCode(request.conditionCode());
+        condition.setDiagnosedAt(request.diagnosedAt());
+        condition.setNotes(request.notes());
+
+        PatientCondition saved = conditionRepository.save(condition);
+        return toResponse(saved);
+    }
+    private ConditionResponse toResponse(PatientCondition condition) {
+        return new ConditionResponse(
+                condition.getId(),
+                condition.getConditionName(),
+                condition.getConditionCode(),
+                condition.getDiagnosedAt(),
+                condition.getStatus(),
+                condition.getNotes()
+        );
     }
 }
