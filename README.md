@@ -37,3 +37,13 @@ With Java 21, compile the project using the Maven Wrapper.
 ```bash
 ./mvnw clean compile
 ```
+
+## API Documentation
+
+For a step-by-step guide with local request examples for the implemented APIs, see the [API Quickstart](docs/API-Quickstart.md).
+
+The quickstart covers:
+
+- Patient API
+- Doctor API
+- Medication API
