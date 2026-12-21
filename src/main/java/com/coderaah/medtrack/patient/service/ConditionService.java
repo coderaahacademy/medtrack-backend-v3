@@ -5,6 +5,7 @@ import com.coderaah.medtrack.patient.domain.PatientConditionStatus;
 import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.patient.dto.ConditionRequest;
 import com.coderaah.medtrack.patient.dto.ConditionResponse;
+import com.coderaah.medtrack.patient.dto.ConditionStatusRequest;
 import com.coderaah.medtrack.patient.exception.ConditionNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientConditionRepository;
@@ -70,6 +71,16 @@ public class ConditionService {
         condition.setDiagnosedAt(request.diagnosedAt());
         condition.setStatus(request.status());
         condition.setNotes(request.notes());
+
+        PatientCondition saved = conditionRepository.save(condition);
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public ConditionResponse changeStatus(Long patientId, Long conditionId, ConditionStatusRequest request) {
+        PatientCondition condition = conditionRepository.findByIdAndPatientId(conditionId, patientId)
+                .orElseThrow(() -> new ConditionNotFoundException(conditionId));
+        condition.setStatus(request.status());
 
         PatientCondition saved = conditionRepository.save(condition);
         return toResponse(saved);
