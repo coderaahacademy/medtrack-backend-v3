@@ -99,13 +99,17 @@ Request with an empty first name:
 Expected HTTP Status: `400 Bad Request`
 
 The response contains:
-
-- `timestamp`
-- `status`
-- `error`
-- `message`
-- `details`
-
+```json
+{
+"timestamp": "generated-timestamp",
+"status": 400,
+"error": "Bad Request",
+"message": "Validation failed",
+"details": {
+"firstName": "First name is required"
+}
+}
+```
 The `details` field contains validation errors associated with the relevant request fields.
 
 ## 3. Get a Patient by ID
@@ -115,13 +119,13 @@ The `details` field contains validation errors associated with the relevant requ
 ```http
 GET /api/patients/{id}
 ```
+Use the `id` value from the `201 Created` response of the Create a Patient request.
 
-Replace `{id}` with the ID returned when creating a patient.
 
 Example:
 
 ```http
-GET /api/patients/1
+GET /api/patients/{patientId}
 ```
 
 Expected HTTP Status: `200 OK`
@@ -278,23 +282,21 @@ Exactly one of `personId` or `person` must be provided.
   "timeZone": "Europe/Stockholm"
 }
 ```
-
 **Expected success response**
 
 HTTP Status: `201 Created`
-
 ```json
 {
-  "id": 1,
-  "personId": 10,
-  "firstName": "Erik",
-  "lastName": "Andersson",
-  "birthDate": "1980-04-12",
-  "phone": "0701234567",
-  "licenseNumber": "DOC-2026-002",
-  "professionalPhone": "035123456",
-  "timeZone": "Europe/Stockholm",
-  "active": true
+"id": 5,
+"personId": 20,
+"firstName": "Erik",
+"lastName": "Andersson",
+"birthDate": "1980-04-12",
+"phone": "0701234567",
+"licenseNumber": "DOC-2026-001",
+"professionalPhone": "035123456",
+"timeZone": "Europe/Stockholm",
+"active": true
 }
 ```
 
@@ -315,7 +317,6 @@ HTTP Status: `409 Conflict`
 }
 ```
 
-The exact message depends on the exception implementation.
 
 ### Example error: Invalid Person selection
 
@@ -341,9 +342,9 @@ HTTP Status: `400 Bad Request`
 Example:
 
 ```http
-GET /api/doctors/1
+GET /api/doctors/{doctorId}
 ```
-
+Replace {doctorId} with the id value returned by the Create a Doctor request.
 Expected HTTP Status: `200 OK`
 
 The response contains the doctor information in the `DoctorResponse` format.
@@ -520,13 +521,17 @@ Request with an empty generic name:
 Expected HTTP Status: `400 Bad Request`
 
 The response contains:
-
-- `timestamp`
-- `status`
-- `error`
-- `message`
-- `details`
-
+```json
+{
+"timestamp": "generated-timestamp",
+"status": 400,
+"error": "Bad Request",
+"message": "Validation failed",
+"details": {
+"genericName": "generic name is required"
+}
+}
+```
 The `details` field identifies the invalid request field.
 
 ## 3. Get All Medications
@@ -572,9 +577,9 @@ Returns matching medications that are active.
 Example:
 
 ```http
-GET /api/medications/1
+GET /api/medications/{medicationId}
 ```
-
+Replace {medicationId} with the id value returned by the Create a Medication request.
 Expected HTTP Status: `200 OK`
 
 Returns the medication information in the `MedicationResponse` format.
