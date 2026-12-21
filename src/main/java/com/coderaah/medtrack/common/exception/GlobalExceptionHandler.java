@@ -3,6 +3,12 @@ package com.coderaah.medtrack.common.exception;
 import com.coderaah.medtrack.doctor.exception.*;
 import com.coderaah.medtrack.medication.exception.MedicationNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
+import com.coderaah.medtrack.prescription.exception.InactiveMedicationException;
+import com.coderaah.medtrack.prescription.exception.InvalidPrescriptionRequestException;
+import com.coderaah.medtrack.prescription.exception.InvalidPrescriptionStateException;
+import com.coderaah.medtrack.prescription.exception.PrescriptionItemNotFoundException;
+import com.coderaah.medtrack.prescription.exception.PrescriptionNotFoundException;
+import com.coderaah.medtrack.prescription.exception.PrescriptionVisitNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -129,5 +135,34 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 
+    // PRESCRIPTION NOT FOUND (prescription, item or visit)
+    @ExceptionHandler({
+            PrescriptionNotFoundException.class,
+            PrescriptionItemNotFoundException.class,
+            PrescriptionVisitNotFoundException.class})
+    public ResponseEntity<Map<String, Object>> handlePrescriptionNotFound(RuntimeException ex) {
+        return error(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+    }
 
+    // INVALID PRESCRIPTION STATE TRANSITION
+    @ExceptionHandler(InvalidPrescriptionStateException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidPrescriptionState(
+            InvalidPrescriptionStateException ex) {
+        return error(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+    }
+
+    // INVALID PRESCRIPTION REQUEST / INACTIVE MEDICATION
+    @ExceptionHandler({InvalidPrescriptionRequestException.class, InactiveMedicationException.class})
+    public ResponseEntity<Map<String, Object>> handleInvalidPrescriptionRequest(RuntimeException ex) {
+        return error(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage());
+    }
+
+    private ResponseEntity<Map<String, Object>> error(HttpStatus status, String error, String message) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", Instant.now().toString());
+        body.put("status", status.value());
+        body.put("error", error);
+        body.put("message", message);
+        return ResponseEntity.status(status).body(body);
+    }
 }
