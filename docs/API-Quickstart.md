@@ -218,3 +218,217 @@ O_NEGATIVE
 - First name and last name are required.
 - The API currently does not expose a DELETE endpoint.
 - All examples use synthetic patient information.
+
+
+
+# Doctor API
+
+## 1. Overview
+
+The Doctor API allows users to:
+
+- Register a new doctor.
+- Retrieve a doctor by ID.
+- Retrieve all doctors.
+- Update doctor information.
+- Activate or deactivate a doctor.
+
+Base path:
+
+`/api/doctors`
+
+## 2. Create a Doctor
+
+**Endpoint**
+
+`POST /api/doctors`
+
+A doctor can be created in two ways:
+
+1. Using an existing Person ID.
+2. Creating a new Person as part of the doctor request.
+
+Exactly one of `personId` or `person` must be provided.
+
+### Example A: Create a doctor with new Person data
+
+**Request**
+
+```json
+{
+  "person": {
+    "firstName": "Erik",
+    "lastName": "Andersson",
+    "birthDate": "1980-04-12",
+    "phone": "0701234567"
+  },
+  "licenseNumber": "DOC-2026-001",
+  "professionalPhone": "035123456",
+  "timeZone": "Europe/Stockholm"
+}
+```
+
+### Example B: Create a doctor using an existing Person
+
+```json
+{
+  "personId": 10,
+  "licenseNumber": "DOC-2026-002",
+  "professionalPhone": "035123456",
+  "timeZone": "Europe/Stockholm"
+}
+```
+
+**Expected success response**
+
+HTTP Status: `201 Created`
+
+```json
+{
+  "id": 1,
+  "personId": 10,
+  "firstName": "Erik",
+  "lastName": "Andersson",
+  "birthDate": "1980-04-12",
+  "phone": "0701234567",
+  "licenseNumber": "DOC-2026-002",
+  "professionalPhone": "035123456",
+  "timeZone": "Europe/Stockholm",
+  "active": true
+}
+```
+
+The IDs and response values above are illustrative. Use the actual doctor ID returned by the API in subsequent requests.
+
+### Example error: Duplicate license number
+
+If the license number already exists:
+
+HTTP Status: `409 Conflict`
+
+```json
+{
+  "timestamp": "generated-timestamp",
+  "status": 409,
+  "error": "Conflict",
+  "message": "License number already exists: DOC-2026-001"
+}
+```
+
+The exact message depends on the exception implementation.
+
+### Example error: Invalid Person selection
+
+Providing both `personId` and `person`, or neither, results in:
+
+HTTP Status: `400 Bad Request`
+
+```json
+{
+  "timestamp": "generated-timestamp",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Provide either personId or person data, not both."
+}
+```
+
+## 3. Get a Doctor by ID
+
+**Endpoint**
+
+`GET /api/doctors/{id}`
+
+Example:
+
+```http
+GET /api/doctors/1
+```
+
+Expected HTTP Status: `200 OK`
+
+The response contains the doctor information in the `DoctorResponse` format.
+
+**Error: Doctor not found**
+
+```http
+GET /api/doctors/999
+```
+
+Expected HTTP Status: `404 Not Found`
+
+Response structure:
+
+```json
+{
+  "timestamp": "generated-timestamp",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Doctor not found with id: 999"
+}
+```
+
+## 4. Get All Doctors
+
+**Endpoint**
+
+`GET /api/doctors`
+
+Expected HTTP Status: `200 OK`
+
+Returns a list of registered doctors.
+
+## 5. Update a Doctor
+
+**Endpoint**
+
+`PUT /api/doctors/{id}`
+
+**Request**
+
+```json
+{
+  "licenseNumber": "DOC-2026-003",
+  "professionalPhone": "035987654",
+  "timeZone": "Europe/Stockholm"
+}
+```
+
+Expected HTTP Status: `200 OK`
+
+The response contains the updated doctor information.
+
+The license number is required.
+
+## 6. Activate or Deactivate a Doctor
+
+**Endpoint**
+
+`PATCH /api/doctors/{id}/status`
+
+To deactivate a doctor:
+
+```json
+{
+  "active": false
+}
+```
+
+To activate a doctor:
+
+```json
+{
+  "active": true
+}
+```
+
+Expected HTTP Status: `200 OK`
+
+The response contains the updated doctor status.
+
+## 7. Notes
+
+- A doctor is created with `active = true` by default.
+- Each Person can have only one Doctor profile.
+- License numbers must be unique.
+- The API supports both existing and newly created Person records.
+- Use the returned doctor ID for subsequent GET, PUT and PATCH requests.
