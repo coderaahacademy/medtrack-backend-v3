@@ -1,6 +1,7 @@
 package com.coderaah.medtrack.patient.service;
 
 import com.coderaah.medtrack.patient.domain.PatientCondition;
+import com.coderaah.medtrack.patient.domain.PatientConditionStatus;
 import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.patient.dto.ConditionRequest;
 import com.coderaah.medtrack.patient.dto.ConditionResponse;
@@ -9,6 +10,8 @@ import com.coderaah.medtrack.patient.repository.PatientConditionRepository;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 public class ConditionService {
@@ -37,6 +40,25 @@ public class ConditionService {
         PatientCondition saved = conditionRepository.save(condition);
         return toResponse(saved);
     }
+
+    @Transactional(readOnly = true)
+    public List<ConditionResponse> getConditions(Long patientId, PatientConditionStatus status) {
+        if (!patientRepository.existsById(patientId)) {
+            throw new PatientNotFoundException(patientId);
+        }
+
+        List<PatientCondition> conditions;
+        if (status == null) {
+            conditions = conditionRepository.findByPatientId(patientId);
+        } else {
+            conditions = conditionRepository.findByPatientIdAndStatus(patientId, status);
+        }
+
+        return conditions.stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     private ConditionResponse toResponse(PatientCondition condition) {
         return new ConditionResponse(
                 condition.getId(),
