@@ -14,6 +14,12 @@ import com.coderaah.medtrack.prescription.dto.PrescriptionItemRequest;
 import com.coderaah.medtrack.prescription.dto.PrescriptionItemResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionResponse;
 import com.coderaah.medtrack.prescription.dto.PrescriptionStatusHistoryResponse;
+import com.coderaah.medtrack.prescription.exception.InactiveMedicationException;
+import com.coderaah.medtrack.prescription.exception.InvalidPrescriptionRequestException;
+import com.coderaah.medtrack.prescription.exception.InvalidPrescriptionStateException;
+import com.coderaah.medtrack.prescription.exception.PrescriptionItemNotFoundException;
+import com.coderaah.medtrack.prescription.exception.PrescriptionNotFoundException;
+import com.coderaah.medtrack.prescription.exception.PrescriptionVisitNotFoundException;
 import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionStatusHistoryRepository;
@@ -22,15 +28,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Collectors;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class PrescriptionService {
+
+    private static final String EXPIRY_REASON = "Prescription expired";
 
     private final PrescriptionRepository prescriptionRepository;
     private final PrescriptionItemRepository itemRepository;
@@ -57,8 +62,7 @@ public class PrescriptionService {
     @Transactional
     public PrescriptionResponse createDraft(Long visitId, CreatePrescriptionRequest request) {
         var visit = visitRepository.findById(visitId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Visit not found with id: " + visitId));
+                .orElseThrow(() -> new PrescriptionVisitNotFoundException(visitId));
         var draft = new Prescription(visit, PrescriptionStatus.DRAFT, null, null, request.notes());
         return toResponse(prescriptionRepository.save(draft), List.of());
     }
@@ -77,7 +81,9 @@ public class PrescriptionService {
     public PrescriptionItemResponse updateItem(Long prescriptionId, Long itemId, PrescriptionItemRequest request) {
         requireDraftForUpdate(prescriptionId);
         PrescriptionItem item = requireItem(prescriptionId, itemId);
-        item.setMedication(requireActiveMedication(request.medicationId()));
+        if (!item.getMedication().getId().equals(request.medicationId())) {
+            item.setMedication(requireActiveMedication(request.medicationId()));
+        }
         item.setDosage(request.dosage());
         item.setFrequency(request.frequency());
         item.setRoute(request.route());
@@ -98,13 +104,13 @@ public class PrescriptionService {
         Prescription prescription = requireDraftForUpdate(id);
         List<PrescriptionItem> items = itemRepository.findAllByPrescription_Id(id);
         if (items.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Prescription must contain at least one item");
+            throw new InvalidPrescriptionStateException("Prescription must contain at least one item");
         }
 
         LocalDateTime issuedAt = LocalDateTime.now();
         LocalDate expiry = expiresAt == null ? prescription.getExpiresAt() : expiresAt;
         if (expiry != null && expiry.isBefore(issuedAt.toLocalDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expiration date cannot precede issue date");
+            throw new InvalidPrescriptionRequestException("Expiration date cannot precede issue date");
         }
 
         prescription.setIssuedAt(issuedAt);
@@ -113,13 +119,15 @@ public class PrescriptionService {
         return toResponse(prescription, items);
     }
 
-    @Transactional
+    // An expiry detected here must stay persisted even though the cancellation itself is rejected.
+    @Transactional(noRollbackFor = InvalidPrescriptionStateException.class)
     public PrescriptionResponse cancel(Long id, String reason, String actorEmail) {
         Prescription prescription = requirePrescriptionForUpdate(id);
+        expireIfOverdue(prescription);
         LocalDateTime cancelledAt = LocalDateTime.now();
-        PrescriptionStatus status = effectiveStatus(prescription, cancelledAt.toLocalDate());
+        PrescriptionStatus status = prescription.getStatus();
         if (status != PrescriptionStatus.DRAFT && status != PrescriptionStatus.ISSUED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cannot cancel a prescription with status " + status);
+            throw new InvalidPrescriptionStateException("Cannot cancel a prescription with status " + status);
         }
 
         prescription.setCancelledAt(cancelledAt);
@@ -137,55 +145,73 @@ public class PrescriptionService {
         historyRepository.save(history);
     }
 
-    private PrescriptionStatus effectiveStatus(Prescription prescription, LocalDate date) {
+    private static boolean isOverdue(Prescription prescription) {
         LocalDate expiry = prescription.getExpiresAt();
-        if (prescription.getStatus() == PrescriptionStatus.ISSUED && expiry != null && expiry.isBefore(date)) {
-            return PrescriptionStatus.EXPIRED;
+        return prescription.getStatus() == PrescriptionStatus.ISSUED
+                && expiry != null
+                && expiry.isBefore(LocalDate.now());
+    }
+
+    /**
+     * Persists the ISSUED -> EXPIRED transition (with status history) once the expiration date has passed.
+     * The row is re-read under a lock so concurrent readers record the transition only once.
+     */
+    private Prescription expireIfOverdue(Prescription prescription) {
+        if (!isOverdue(prescription)) {
+            return prescription;
         }
-        return prescription.getStatus();
+        Prescription locked = requirePrescriptionForUpdate(prescription.getId());
+        if (isOverdue(locked)) {
+            recordTransition(locked, PrescriptionStatus.EXPIRED,
+                    locked.getExpiresAt().plusDays(1).atStartOfDay(), EXPIRY_REASON, null);
+        }
+        return locked;
     }
 
     private Prescription requireDraftForUpdate(Long id) {
         Prescription prescription = requirePrescriptionForUpdate(id);
         if (prescription.getStatus() != PrescriptionStatus.DRAFT) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Prescription must be a draft");
+            throw new InvalidPrescriptionStateException("Prescription must be a draft");
         }
         return prescription;
     }
 
     private Prescription requirePrescriptionForUpdate(Long id) {
         return prescriptionRepository.findForUpdateById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Prescription not found with id: " + id));
+                .orElseThrow(() -> new PrescriptionNotFoundException(id));
     }
 
     private PrescriptionItem requireItem(Long prescriptionId, Long itemId) {
         return itemRepository.findByIdAndPrescription_Id(itemId, prescriptionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Prescription item not found with id: " + itemId));
+                .orElseThrow(() -> new PrescriptionItemNotFoundException(itemId));
     }
 
     private Medication requireActiveMedication(Long id) {
         Medication medication = medicationRepository.findById(id)
                 .orElseThrow(() -> new MedicationNotFoundException(id));
         if (!medication.isActive()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Medication must be active");
+            throw new InactiveMedicationException(id);
         }
         return medication;
     }
 
-    @Transactional(readOnly = true)
-    public Optional<PrescriptionResponse> getPrescription(Long id) {
-        return prescriptionRepository.findById(id)
-                .map(prescription -> toResponse(prescription, itemRepository.findAllByPrescription_Id(id)));
+    // Reads are not read-only because they may persist a lazily detected expiry.
+    @Transactional
+    public PrescriptionResponse getPrescription(Long id) {
+        Prescription prescription = expireIfOverdue(requirePrescription(id));
+        return toResponse(prescription, itemRepository.findAllByPrescription_Id(id));
     }
 
-    @Transactional(readOnly = true)
+    private Prescription requirePrescription(Long id) {
+        return prescriptionRepository.findById(id).orElseThrow(() -> new PrescriptionNotFoundException(id));
+    }
+
+    @Transactional
     public List<PrescriptionResponse> getVisitPrescriptions(Long visitId) {
         return toResponses(prescriptionRepository.findAllByVisit_Id(visitId));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<PrescriptionResponse> getPatientPrescriptions(Long patientId) {
         return toResponses(prescriptionRepository.findAllByVisit_Patient_Id(patientId));
     }
@@ -195,6 +221,7 @@ public class PrescriptionService {
             return List.of();
         }
 
+        prescriptions = prescriptions.stream().map(this::expireIfOverdue).toList();
         List<Long> ids = prescriptions.stream().map(Prescription::getId).toList();
         Map<Long, List<PrescriptionItem>> itemsByPrescription = itemRepository
                 .findAllByPrescription_IdIn(ids)
@@ -211,24 +238,21 @@ public class PrescriptionService {
         return new PrescriptionResponse(
                 prescription.getId(),
                 prescription.getVisit().getId(),
-                effectiveStatus(prescription, LocalDate.now()),
+                prescription.getStatus(),
                 prescription.getNotes(),
                 prescription.getIssuedAt(),
                 prescription.getExpiresAt(),
                 items.stream().map(this::toItemResponse).toList());
     }
 
-    @Transactional(readOnly = true)
-    public Optional<List<PrescriptionStatusHistoryResponse>> getPrescriptionHistory(Long id) {
-        if (!prescriptionRepository.existsById(id)) {
-            return Optional.empty();
-        }
-
-        return Optional.of(historyRepository
+    @Transactional
+    public List<PrescriptionStatusHistoryResponse> getPrescriptionHistory(Long id) {
+        expireIfOverdue(requirePrescription(id));
+        return historyRepository
                 .findAllByPrescription_IdOrderByChangedAtAscIdAsc(id)
                 .stream()
                 .map(this::toHistoryResponse)
-                .toList());
+                .toList();
     }
 
     private PrescriptionStatusHistoryResponse toHistoryResponse(PrescriptionStatusHistory entry) {

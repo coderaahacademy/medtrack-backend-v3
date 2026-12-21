@@ -12,6 +12,6 @@ public record PrescriptionItemRequest(
         @Size(max = 100) String route,
         @Positive Integer durationDays,
         @NotNull @Positive Integer quantityPrescribed,
-        String instructions
+        @Size(max = 2000) String instructions
 ) {
 }

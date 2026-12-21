@@ -1,4 +1,6 @@
 package com.coderaah.medtrack.prescription.dto;
 
-public record CreatePrescriptionRequest(String notes) {
+import jakarta.validation.constraints.Size;
+
+public record CreatePrescriptionRequest(@Size(max = 2000) String notes) {
 }

@@ -36,13 +36,13 @@ public class PrescriptionController {
     }
 
     @GetMapping("/prescriptions/{id}")
-    public ResponseEntity<PrescriptionResponse> getPrescription(@PathVariable("id") Long id) {
-        return ResponseEntity.of(prescriptionService.getPrescription(id));
+    public PrescriptionResponse getPrescription(@PathVariable("id") Long id) {
+        return prescriptionService.getPrescription(id);
     }
 
     @PostMapping("/visits/{visitId}/prescriptions")
     public ResponseEntity<PrescriptionResponse> createDraft(
-            @PathVariable Long visitId, @RequestBody(required = false) CreatePrescriptionRequest request) {
+            @PathVariable Long visitId, @Valid @RequestBody(required = false) CreatePrescriptionRequest request) {
         var response = prescriptionService.createDraft(visitId,
                 request == null ? new CreatePrescriptionRequest(null) : request);
         return ResponseEntity.created(URI.create("/api/prescriptions/" + response.id())).body(response);
@@ -90,8 +90,7 @@ public class PrescriptionController {
     }
 
     @GetMapping("/prescriptions/{id}/history")
-    public ResponseEntity<List<PrescriptionStatusHistoryResponse>> getPrescriptionHistory(
-            @PathVariable("id") Long id) {
-        return ResponseEntity.of(prescriptionService.getPrescriptionHistory(id));
+    public List<PrescriptionStatusHistoryResponse> getPrescriptionHistory(@PathVariable("id") Long id) {
+        return prescriptionService.getPrescriptionHistory(id);
     }
 }
