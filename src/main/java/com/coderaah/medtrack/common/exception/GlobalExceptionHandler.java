@@ -8,6 +8,7 @@ import com.coderaah.medtrack.pharmacy.exception.PharmacyNotFoundException;
 import com.coderaah.medtrack.pharmacy.exception.InvalidInventoryException;
 import com.coderaah.medtrack.pharmacy.exception.InventoryAlreadyExistsException;
 import com.coderaah.medtrack.pharmacy.exception.InventoryNotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import org.springframework.dao.OptimisticLockingFailureException;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -209,5 +211,49 @@ public class GlobalExceptionHandler {
         body.put("message", ex.getMessage());
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex) {
+
+        if (isUniqueConstraintViolation(ex)) {
+            Map<String, Object> body = new HashMap<>();
+            body.put("timestamp", Instant.now().toString());
+            body.put("status", HttpStatus.CONFLICT.value());
+            body.put("error", "Conflict");
+            body.put("message",
+                    "A record with the same unique value already exists.");
+
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+        }
+
+        throw ex;
+    }
+
+    private boolean isUniqueConstraintViolation(Throwable exception) {
+
+        Throwable current = exception;
+
+        while (current != null) {
+
+            if (current instanceof SQLException sqlException
+                    && "23505".equals(sqlException.getSQLState())) {
+
+                String message = sqlException.getMessage();
+
+                if (message == null) {
+                    return false;
+                }
+
+                return message.contains(
+                        "uk_pharmacy_inventory_pharmacy_medication"
+                ) || message.contains("Key (license_number)");
+            }
+
+            current = current.getCause();
+        }
+
+        return false;
     }
 }

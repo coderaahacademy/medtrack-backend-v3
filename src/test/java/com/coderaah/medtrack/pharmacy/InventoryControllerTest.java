@@ -312,4 +312,61 @@ class InventoryControllerTest {
         verifyNoInteractions(inventoryService);
     }
 
+    @Test
+    void shouldAcceptAdjustmentReasonWith255Characters() throws Exception {
+
+        InventoryResponse response = new InventoryResponse(
+                5L,
+                1L,
+                2L,
+                120,
+                20,
+                100,
+                30,
+                null,
+                null
+        );
+
+        when(inventoryService.adjustInventory(
+                eq(1L),
+                eq(5L),
+                any(AdjustInventoryRequest.class)
+        )).thenReturn(response);
+
+        String reason = "A".repeat(255);
+
+        mockMvc.perform(post("/api/pharmacies/1/inventory/5/adjustments")
+                .contentType("application/json")
+                .content("""
+                        {
+                            "quantityDelta": 20,
+                            "reason": "%s"
+                        }
+                        """.formatted(reason)))
+                .andExpect(status().isOk());
+
+        verify(inventoryService).adjustInventory(
+                eq(1L),
+                eq(5L),
+                any(AdjustInventoryRequest.class)
+        );
+    }
+
+    @Test
+    void shouldRejectAdjustmentReasonWithMoreThan255Characters() throws Exception {
+        String reason = "A".repeat(256);
+
+        mockMvc.perform(post("/api/pharmacies/1/inventory/5/adjustments")
+                        .contentType("application/json")
+                        .content("""
+                    {
+                        "quantityDelta": 20,
+                        "reason": "%s"
+                    }
+                    """.formatted(reason)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(inventoryService);
+    }
+
 }
