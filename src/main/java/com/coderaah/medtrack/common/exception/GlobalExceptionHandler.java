@@ -15,10 +15,10 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.hibernate.exception.ConstraintViolationException;
 
 import org.springframework.dao.OptimisticLockingFailureException;
 
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -237,18 +237,13 @@ public class GlobalExceptionHandler {
 
         while (current != null) {
 
-            if (current instanceof SQLException sqlException
-                    && "23505".equals(sqlException.getSQLState())) {
+            if (current instanceof ConstraintViolationException violation) {
 
-                String message = sqlException.getMessage();
+                String constraintName = violation.getConstraintName();
 
-                if (message == null) {
-                    return false;
-                }
-
-                return message.contains(
-                        "uk_pharmacy_inventory_pharmacy_medication"
-                ) || message.contains("Key (license_number)");
+                return "uk_pharmacies_license_number".equals(constraintName)
+                        || "uk_pharmacy_inventory_pharmacy_medication"
+                        .equals(constraintName);
             }
 
             current = current.getCause();
