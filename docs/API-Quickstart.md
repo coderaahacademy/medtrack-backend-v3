@@ -1,4 +1,110 @@
 # Patient API Quickstart
+## Local Setup and Prerequisites
+
+Before running the API examples, make sure the following tools are installed:
+
+- Java 21
+- Docker Desktop
+- Git
+
+The project uses Spring Boot 3.4.3 and PostgreSQL 17.
+
+### 1. Start a disposable PostgreSQL database
+
+Start Docker Desktop, then run the following command in PowerShell:
+
+```powershell
+docker run --name medtrack-postgres-t16 `
+  -e POSTGRES_DB=medtrack_demo `
+  -e POSTGRES_USER=medtrack `
+  -e POSTGRES_PASSWORD=medtrack_local_only `
+  -p 127.0.0.1:5433:5432 `
+  -d postgres:17-alpine
+```
+
+Wait until PostgreSQL is ready:
+
+```powershell
+docker exec medtrack-postgres-t16 pg_isready -U medtrack -d medtrack_demo
+```
+
+The expected output is:
+
+```text
+/run/postgresql:5432 - accepting connections
+```
+
+This database is intended only for local testing. The container has no persistent volume, so removing it also removes its data.
+
+### 2. Configure database environment variables
+
+In the same PowerShell terminal, set the following environment variables:
+
+```powershell
+$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5433/medtrack_demo"
+$env:SPRING_DATASOURCE_USERNAME = "medtrack"
+$env:SPRING_DATASOURCE_PASSWORD = "medtrack_local_only"
+$env:SPRING_JPA_HIBERNATE_DDL_AUTO = "create"
+```
+
+The `create` setting instructs Hibernate to create the database schema from the JPA entities when the application starts. It may recreate existing tables, so use it only with a disposable local database.
+
+These credentials are examples for local development only. Do not commit real database credentials to the repository.
+
+### 3. Start the Spring Boot application
+
+From the project root directory, run:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Wait until the application reports:
+
+```text
+Tomcat started on port 8080 (http)
+Started MedTrackApplication
+```
+
+The application is now available at:
+
+```text
+http://localhost:8080
+```
+
+### 4. Verify the application
+
+Open a second PowerShell terminal and run:
+
+```powershell
+Invoke-WebRequest -Uri "http://localhost:8080/api/patients" -UseBasicParsing
+```
+
+An HTTP `200 OK` response confirms that the Patient endpoint is available. An empty database may return an empty list.
+
+### 5. Run the executable API examples
+
+Open `docs/API-Quickstart.http` in IntelliJ IDEA.
+
+Make sure the Spring Boot application is running, then execute the requests in order using the green Run icons.
+
+The HTTP file creates a patient, reuses the returned `personId` to create a doctor, creates a medication, and includes validation and not-found error examples.
+
+### 6. Stop the local environment
+
+Stop the Spring Boot application using `Ctrl+C` in its terminal.
+
+To stop the PostgreSQL container:
+
+```powershell
+docker stop medtrack-postgres-t16
+```
+
+To remove the disposable database container and its data:
+
+```powershell
+docker rm medtrack-postgres-t16
+```
 
 ## 1. Overview
 
@@ -39,6 +145,11 @@ POST /api/patients
 |---|---|---|
 | firstName | String | Patient's first name. Required. |
 | lastName | String | Patient's last name. Required. |
+
+**Optional fields**
+
+| Field | Type | Description |
+|---|---|---|
 | birthDate | LocalDate | Date of birth, formatted as YYYY-MM-DD. |
 | phone | String | Phone number. |
 | bloodType | BloodType | Patient's blood type. |
@@ -275,13 +386,17 @@ Exactly one of `personId` or `person` must be provided.
 ### Example B: Create a doctor using an existing Person
 
 ```json
+POST http://localhost:8080/api/doctors
+Content-Type: application/json
+
 {
-  "personId": 10,
+  "personId": {{patientPersonId}},
   "licenseNumber": "DOC-2026-002",
   "professionalPhone": "035123456",
   "timeZone": "Europe/Stockholm"
 }
 ```
+The `patientPersonId` variable must contain the `personId` returned by the Patient creation response. The executable request in [API-Quickstart.http](API-Quickstart.http) captures and reuses this value automatically.
 **Expected success response**
 
 HTTP Status: `201 Created`
