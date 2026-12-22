@@ -1,0 +1,102 @@
+@baseUrl = http://localhost:8080
+@contentType = application/json
+
+### 1. Create a patient
+POST {{baseUrl}}/api/patients
+Content-Type: {{contentType}}
+
+{
+  "firstName": "Anna",
+  "lastName": "Andersson",
+  "birthDate": "1990-05-15",
+  "phone": "0701234567",
+  "bloodType": "A_POSITIVE",
+  "insuranceProvider": "Example Insurance",
+  "insuranceNumber": "INS-12345"
+}
+
+> {%
+    client.test("Patient created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+    });
+    client.global.set("patientId", response.body.id);
+    client.global.set("patientPersonId", response.body.personId);
+%}
+
+### 2. Get the created patient
+GET {{baseUrl}}/api/patients/{{patientId}}
+
+### 3. Patient validation error
+POST {{baseUrl}}/api/patients
+Content-Type: {{contentType}}
+
+{
+  "firstName": "",
+  "lastName": ""
+}
+
+### 4. Create a doctor using the patient Person ID
+POST {{baseUrl}}/api/doctors
+Content-Type: {{contentType}}
+
+{
+  "personId": {{patientPersonId}},
+  "licenseNumber": "DOC-2026-002",
+  "professionalPhone": "035123456",
+  "timeZone": "Europe/Stockholm"
+}
+
+> {%
+    client.test("Doctor created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+    });
+    client.global.set("doctorId", response.body.id);
+%}
+
+### 5. Get the created doctor
+GET {{baseUrl}}/api/doctors/{{doctorId}}
+
+### 6. Doctor error - Person does not exist
+POST {{baseUrl}}/api/doctors
+Content-Type: {{contentType}}
+
+{
+  "personId": 99999,
+  "licenseNumber": "DOC-INVALID-999",
+  "professionalPhone": "035123456",
+  "timeZone": "Europe/Stockholm"
+}
+
+### 7. Create a medication
+POST {{baseUrl}}/api/medications
+Content-Type: {{contentType}}
+
+{
+  "genericName": "Paracetamol",
+  "brandName": "Alvedon",
+  "strength": "500",
+  "strengthUnit": "mg",
+  "dosageForm": "TABLET",
+  "manufacturer": "Example Pharma"
+}
+
+> {%
+    client.test("Medication created", function () {
+        client.assert(response.status === 201, "Expected HTTP 201");
+    });
+    client.global.set("medicationId", response.body.id);
+%}
+
+### 8. Get the created medication
+GET {{baseUrl}}/api/medications/{{medicationId}}
+
+### 9. Medication validation error
+POST {{baseUrl}}/api/medications
+Content-Type: {{contentType}}
+
+{
+  "genericName": "",
+  "strength": "500",
+  "strengthUnit": "mg",
+  "dosageForm": "TABLET"
+}
