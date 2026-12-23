@@ -5,6 +5,7 @@ import com.coderaah.medtrack.patient.domain.PatientConditionStatus;
 import com.coderaah.medtrack.patient.dto.ConditionRequest;
 import com.coderaah.medtrack.patient.dto.ConditionResponse;
 import com.coderaah.medtrack.patient.dto.ConditionStatusRequest;
+import com.coderaah.medtrack.patient.dto.ConditionUpdateRequest;
 import com.coderaah.medtrack.patient.exception.ConditionNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.service.ConditionService;
@@ -47,6 +48,9 @@ class ConditionControllerTest {
             "Hypertension", "I10", LocalDate.of(2025, 5, 20),
             PatientConditionStatus.ACTIVE, "Uses tablets");
 
+    private final ConditionUpdateRequest updateRequest = new ConditionUpdateRequest(
+            "Hypertension", "I10", LocalDate.of(2025, 5, 20), "Uses tablets");
+
     private final ConditionResponse response = new ConditionResponse(
             1L, "Hypertension", "I10", LocalDate.of(2025, 5, 20),
             PatientConditionStatus.ACTIVE, "Uses tablets");
@@ -83,7 +87,7 @@ class ConditionControllerTest {
 
         mockMvc.perform(put("/api/patients/1/conditions/5")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(request)))
+                        .content(mapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conditionName").value("Hypertension"));
 
@@ -120,7 +124,7 @@ class ConditionControllerTest {
 
         mockMvc.perform(put("/api/patients/1/conditions/5")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(request)))
+                        .content(mapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Condition not found with id: 5"));
     }

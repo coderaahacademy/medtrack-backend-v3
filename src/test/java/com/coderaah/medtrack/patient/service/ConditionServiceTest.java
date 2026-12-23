@@ -8,6 +8,7 @@ import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.patient.dto.ConditionRequest;
 import com.coderaah.medtrack.patient.dto.ConditionResponse;
 import com.coderaah.medtrack.patient.dto.ConditionStatusRequest;
+import com.coderaah.medtrack.patient.dto.ConditionUpdateRequest;
 import com.coderaah.medtrack.patient.exception.ConditionNotFoundException;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientConditionRepository;
@@ -42,6 +43,9 @@ public class ConditionServiceTest {
     private final ConditionRequest request = new ConditionRequest(
             "Hypertension", "I10", LocalDate.of(2025, 5, 20),
             PatientConditionStatus.ACTIVE, "Uses tablets");
+
+    private final ConditionUpdateRequest updateRequest = new ConditionUpdateRequest(
+            "Asthma", "J45", LocalDate.of(2021, 3, 1), "No longer needed");
 
     private PatientProfile profile() {
         Person person = new Person("Mike", "Pal", LocalDate.of(2000, 8, 7), "151");
@@ -112,16 +116,14 @@ public class ConditionServiceTest {
     void updateCondition_conditionNotFound() {
         when(conditionRepository.findByIdAndPatientId(5L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(ConditionNotFoundException.class, () -> conditionService.updateCondition(1L, 5L, request));
+        assertThrows(ConditionNotFoundException.class, () -> conditionService.updateCondition(1L, 5L, updateRequest));
     }
 
     // (Update Condition) Condition found -> values are updated
     @Test
     void updateCondition_success() {
         PatientCondition condition = new PatientCondition(profile(), "Hypertension", PatientConditionStatus.ACTIVE);
-        ConditionRequest updateRequest = new ConditionRequest(
-                "Asthma", "J45", LocalDate.of(2021, 3, 1),
-                PatientConditionStatus.RESOLVED, "No longer needed");
+
 
         when(conditionRepository.findByIdAndPatientId(5L, 1L)).thenReturn(Optional.of(condition));
         when(conditionRepository.save(any())).thenReturn(condition);
@@ -130,7 +132,7 @@ public class ConditionServiceTest {
 
         assertEquals("Asthma", response.conditionName());
         assertEquals("J45", response.conditionCode());
-        assertEquals(PatientConditionStatus.RESOLVED, response.status());
+        assertEquals(PatientConditionStatus.ACTIVE, response.status());
     }
 
     // (Change Status) Condition not found for this patient -> throw ConditionNotFoundException
