@@ -4,6 +4,7 @@ import com.coderaah.medtrack.patient.domain.PatientConditionStatus;
 import com.coderaah.medtrack.patient.dto.ConditionRequest;
 import com.coderaah.medtrack.patient.dto.ConditionResponse;
 import com.coderaah.medtrack.patient.dto.ConditionStatusRequest;
+import com.coderaah.medtrack.patient.dto.ConditionUpdateRequest;
 import com.coderaah.medtrack.patient.service.ConditionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -49,7 +50,7 @@ public class ConditionController {
     public ResponseEntity<ConditionResponse> updateCondition(
             @PathVariable Long patientId,
             @PathVariable Long conditionId,
-            @Valid @RequestBody ConditionRequest request) {
+            @Valid @RequestBody ConditionUpdateRequest request) {
         return ResponseEntity.ok(conditionService.updateCondition(patientId, conditionId, request));
     }
 
