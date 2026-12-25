@@ -30,12 +30,44 @@ The project uses a package-by-feature architecture under `com.coderaah.medtrack`
 
 `common.config`, `common.exception`, and `security` are also package placeholders.
 
+## Prescriptions (T9)
+
+Doctors create prescriptions for a visit, add medication items while the prescription is a draft, then issue or cancel it. Every status change is stored in the status history.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/visits/{visitId}/prescriptions` | Create a draft for a visit |
+| POST | `/api/prescriptions/{id}/items` | Add an item (draft only) |
+| PUT | `/api/prescriptions/{id}/items/{itemId}` | Update an item (draft only) |
+| DELETE | `/api/prescriptions/{id}/items/{itemId}` | Remove an item (draft only) |
+| PATCH | `/api/prescriptions/{id}/issue` | Issue a draft; optional `expiresAt` |
+| PATCH | `/api/prescriptions/{id}/cancel` | Cancel a draft or issued prescription; `reason` required |
+| GET | `/api/prescriptions/{id}` | Get a prescription with its items |
+| GET | `/api/visits/{visitId}/prescriptions` | List prescriptions of a visit |
+| GET | `/api/patients/{patientId}/prescriptions` | List prescriptions of a patient |
+| GET | `/api/prescriptions/{id}/history` | Get the status history |
+
+Lifecycle: `DRAFT -> ISSUED`, `DRAFT -> CANCELLED`, `ISSUED -> CANCELLED`. An issued prescription whose `expiresAt` date has passed moves to `EXPIRED` the next time it is read or cancelled; the transition is recorded in the status history without an actor. An expired prescription cannot be cancelled. Later pharmacy tickets handle `SUBMITTED`, `PARTIALLY_FULFILLED` and `FULFILLED`.
+
+Errors use the shared JSON body (`timestamp`, `status`, `error`, `message`): `404` for a missing prescription, item or visit, `409` for an invalid status transition or an empty prescription, and `400` for an inactive medication, an expiration date before the issue date, or invalid fields.
+
 ## Build
 
 With Java 21, compile the project using the Maven Wrapper.
 
 ```bash
 ./mvnw clean compile
+```
+
+## Upgrading an existing prescription schema
+
+Apply these PostgreSQL changes to databases created with the earlier prescription mappings. Drafts have no issue timestamp, and status history can record a transition when no authenticated account is available.
+
+```sql
+BEGIN;
+ALTER TABLE prescriptions ALTER COLUMN issued_at DROP NOT NULL;
+ALTER TABLE prescription_status_history ALTER COLUMN changed_by_user_id DROP NOT NULL;
+COMMIT;
 ```
 
 ## API Documentation

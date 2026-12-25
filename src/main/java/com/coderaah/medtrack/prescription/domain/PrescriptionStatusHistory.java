@@ -40,7 +40,7 @@ public class PrescriptionStatusHistory {
     private PrescriptionStatus newStatus;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "changed_by_user_id", nullable = false)
+    @JoinColumn(name = "changed_by_user_id")
     private UserAccount changedByUser;
 
     @Column(name = "reason", length = 255)
