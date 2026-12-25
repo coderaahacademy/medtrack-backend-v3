@@ -15,7 +15,7 @@ MedTrack is a healthcare and clinical-practice management backend. This reposito
 
 The project uses a package-by-feature architecture under `com.coderaah.medtrack`. Each feature groups its domain model and the packages reserved for its application layers.
 
-> At this stage, only the `domain` packages contain implementations, while `dto`, `repository`, `service`, and `controller` packages serve as committed placeholders for future tickets.
+> The Patient, Doctor, and Medication features include implemented controller, service, repository, and DTO layers. Other feature areas may still be under development.
 
 - `identity` contains `Person`, `UserAccountStatus`, `Role`, `UserAccount`, `UserRole`.
 - `patient` contains `BloodType`, `AllergySeverity`, `AllergyStatus`, `PatientConditionStatus`, `PatientProfile`, `PatientAllergy`, `PatientCondition`.
@@ -69,3 +69,13 @@ ALTER TABLE prescriptions ALTER COLUMN issued_at DROP NOT NULL;
 ALTER TABLE prescription_status_history ALTER COLUMN changed_by_user_id DROP NOT NULL;
 COMMIT;
 ```
+
+## API Documentation
+
+For a step-by-step guide with local request examples for the implemented APIs, see the [API Quickstart](docs/API-Quickstart.md).
+
+The quickstart covers:
+
+- Patient API
+- Doctor API
+- Medication API
