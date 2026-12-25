@@ -1,7 +1,12 @@
+// Temporary minimal repository until T7 provides the full Visit repository/service.
 package com.coderaah.medtrack.visit.repository;
 
 import com.coderaah.medtrack.visit.domain.Visit;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.Repository;
 
-public interface VisitRepository extends JpaRepository<Visit, Long> {
+import java.util.Optional;
+
+public interface VisitRepository extends Repository<Visit, Long> {
+
+    Optional<Visit> findById(Long id);
 }
