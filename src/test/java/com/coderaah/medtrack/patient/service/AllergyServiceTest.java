@@ -3,6 +3,7 @@ package com.coderaah.medtrack.patient.service;
 import com.coderaah.medtrack.identity.domain.Person;
 import com.coderaah.medtrack.patient.domain.*;
 import com.coderaah.medtrack.patient.dto.AllergyRequest;
+import com.coderaah.medtrack.patient.dto.AllergyUpdateRequest;
 import com.coderaah.medtrack.patient.dto.AllergyResponse;
 import com.coderaah.medtrack.patient.dto.AllergyStatusRequest;
 import com.coderaah.medtrack.patient.exception.AllergyNotFoundException;
@@ -38,6 +39,9 @@ public class AllergyServiceTest {
 
     private final AllergyRequest request =
             new AllergyRequest("Kiwi", "Itchy mouth", AllergySeverity.MILD, AllergyStatus.ACTIVE);
+
+    private final AllergyUpdateRequest updateRequest =
+            new AllergyUpdateRequest("Peanut", "Rash", AllergySeverity.SEVERE);
 
     //(Create Allergy) Patient does not exist -> throw PatientNotFoundException
     @Test
@@ -108,7 +112,7 @@ public class AllergyServiceTest {
     void updateAllergy_allergyNotFound() {
         when(allergyRepository.findByIdAndPatientId(5L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(AllergyNotFoundException.class, () -> allergyService.updateAllergy(1L, 5L, request));
+        assertThrows(AllergyNotFoundException.class, () -> allergyService.updateAllergy(1L, 5L, updateRequest));
     }
 
     // (Update Allergy) Allergy found -> values are updated
@@ -117,8 +121,6 @@ public class AllergyServiceTest {
         Person person = new Person("Set", "Yad", LocalDate.of(2000, 8, 7), "151");
         PatientProfile profile = new PatientProfile(person, "MRN-1", BloodType.O_POSITIVE, "Tk", "N12");
         PatientAllergy allergy = new PatientAllergy(profile, "Kiwi", AllergySeverity.MILD, AllergyStatus.ACTIVE);
-        AllergyRequest updateRequest =
-                new AllergyRequest("Peanut", "Rash", AllergySeverity.SEVERE, AllergyStatus.INACTIVE);
 
         when(allergyRepository.findByIdAndPatientId(5L, 1L)).thenReturn(Optional.of(allergy));
         when(allergyRepository.save(any())).thenReturn(allergy);
@@ -127,7 +129,7 @@ public class AllergyServiceTest {
 
         assertEquals("Peanut", response.allergen());
         assertEquals(AllergySeverity.SEVERE, response.severity());
-        assertEquals(AllergyStatus.INACTIVE, response.status());
+        assertEquals(AllergyStatus.ACTIVE, response.status());
     }
 
     // (Change Status) Allergy not found for this patient -> throw AllergyNotFoundException

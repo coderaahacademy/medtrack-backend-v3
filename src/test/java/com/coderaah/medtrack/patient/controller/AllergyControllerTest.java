@@ -4,6 +4,7 @@ import com.coderaah.medtrack.common.exception.GlobalExceptionHandler;
 import com.coderaah.medtrack.patient.domain.AllergySeverity;
 import com.coderaah.medtrack.patient.domain.AllergyStatus;
 import com.coderaah.medtrack.patient.dto.AllergyRequest;
+import com.coderaah.medtrack.patient.dto.AllergyUpdateRequest;
 import com.coderaah.medtrack.patient.dto.AllergyResponse;
 import com.coderaah.medtrack.patient.dto.AllergyStatusRequest;
 import com.coderaah.medtrack.patient.exception.AllergyNotFoundException;
@@ -47,6 +48,9 @@ class AllergyControllerTest {
     private final AllergyRequest request =
             new AllergyRequest("Kiwi", "Itchy mouth", AllergySeverity.MILD, AllergyStatus.ACTIVE);
 
+    private final AllergyUpdateRequest updateRequest =
+            new AllergyUpdateRequest("Kiwi", "Itchy mouth", AllergySeverity.MILD);
+
     private final AllergyResponse response = new AllergyResponse(
             1L, "Kiwi", "Itchy mouth", AllergySeverity.MILD, AllergyStatus.ACTIVE,
             LocalDateTime.of(2026, 12, 1, 10, 0));
@@ -81,7 +85,7 @@ class AllergyControllerTest {
 
         mockMvc.perform(put("/api/patients/1/allergies/5")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(request)))
+                        .content(mapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.allergen").value("Kiwi"));
 
@@ -117,7 +121,7 @@ class AllergyControllerTest {
 
         mockMvc.perform(put("/api/patients/1/allergies/5")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(mapper.writeValueAsString(request)))
+                        .content(mapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Allergy not found with id: 5"));
     }
