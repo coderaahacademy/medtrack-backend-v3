@@ -8,12 +8,21 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
 
 @Entity
-@Table(name = "pharmacies")
+@Table(
+        name = "pharmacies",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_pharmacies_license_number",
+                        columnNames = "license_number"
+                )
+        }
+)
 public class Pharmacy {
 
     @Id
@@ -24,7 +33,7 @@ public class Pharmacy {
     @Column(name = "name", nullable = false, length = 255)
     private String name;
 
-    @Column(name = "license_number", nullable = false, unique = true, length = 100)
+    @Column(name = "license_number", nullable = false, length = 100)
     private String licenseNumber;
 
     @Column(name = "phone", length = 50)
