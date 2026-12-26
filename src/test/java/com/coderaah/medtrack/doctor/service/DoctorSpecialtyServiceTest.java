@@ -1,3 +1,4 @@
+
 package com.coderaah.medtrack.doctor.service;
 
 import com.coderaah.medtrack.doctor.domain.DoctorProfile;
@@ -41,7 +42,7 @@ public class DoctorSpecialtyServiceTest {
     private SpecialtyRepository specialtyRepository;
 
     // Create a real DoctorSpecialtyService for testing.
-   // Mockito automatically injects our three fake repositories into it.
+    // Mockito automatically injects our three fake repositories into it.
     @InjectMocks
     private DoctorSpecialtyService doctorSpecialtyService;
 
@@ -80,7 +81,7 @@ public class DoctorSpecialtyServiceTest {
         boolean primarySpecialty = true;
 
         // STEP 2: Mock the repository response.
-       // Pretend doctor 1 already has a primary specialty.
+        // Pretend doctor 1 already has a primary specialty.
         when(doctorSpecialtyRepository.existsByDoctorIdAndPrimarySpecialtyTrue(doctorId))
                 .thenReturn(true);
 
@@ -89,7 +90,7 @@ public class DoctorSpecialtyServiceTest {
         assertThrows(PrimarySpecialtyAlreadyExistsException.class, () -> {doctorSpecialtyService.validatePrimarySpecialty(doctorId, primarySpecialty);});
     }
 
-//    -------------------------------------------------------------------
+    //    -------------------------------------------------------------------
     @Test
     public void shouldAssignSpecialtySuccessfully(){
         // STEP 1: Arrange
@@ -106,7 +107,8 @@ public class DoctorSpecialtyServiceTest {
 
         // STEP 3: Mock the repository response.
         // Pretend the database found this doctor.
-        when(doctorProfileRepository.findById(doctorId))
+
+        when(doctorProfileRepository.findByIdForUpdate(doctorId))
                 .thenReturn(Optional.of(doctor));
 
         // STEP 4: Create a specialty object for testing.
@@ -116,13 +118,13 @@ public class DoctorSpecialtyServiceTest {
         // Give the specialty the ID we are searching for.
         specialty.setId(specialtyId);
 
-       // STEP 5: Mock the repository response.
-       // Pretend the database found this specialty.
+        // STEP 5: Mock the repository response.
+        // Pretend the database found this specialty.
         when(specialtyRepository.findById(specialtyId))
                 .thenReturn(Optional.of(specialty));
         // STEP 6: Mock the save operation.
-      // Return the DoctorSpecialty object passed to save().
-      // No real database is used.
+        // Return the DoctorSpecialty object passed to save().
+        // No real database is used.
         when(doctorSpecialtyRepository.save(any(DoctorSpecialty.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -134,259 +136,263 @@ public class DoctorSpecialtyServiceTest {
                 primarySpecialty
         );
 
-       // STEP 8: Assert
-       // Verify that the assignment contains the correct doctor and specialty.
+        // STEP 8: Assert
+        // Verify that the assignment contains the correct doctor and specialty.
         assertEquals(doctorId, result.getDoctor().getId());
         assertEquals(specialtyId, result.getSpecialty().getId());
 
-      // Verify that the specialty is marked as primary.
+        // Verify that the specialty is marked as primary.
         assertEquals(primarySpecialty, result.isPrimarySpecialty());
     }
 
-//    ---------------------------------------------------------------------
-  @Test
-  void shouldRejectAssignmentWhenDoctorNotFound() {
+    //    ---------------------------------------------------------------------
+    @Test
+    void shouldRejectAssignmentWhenDoctorNotFound() {
 
-    // STEP 1: Arrange
-    // Use an ID for a doctor that does not exist.
-    Long doctorId = 99L;
-    Long specialtyId = 2L;
-    boolean primarySpecialty = false;
+        // STEP 1: Arrange
+        // Use an ID for a doctor that does not exist.
+        Long doctorId = 99L;
+        Long specialtyId = 2L;
+        boolean primarySpecialty = false;
 
-      // STEP 2: Mock the repository response.
-     // Pretend the doctor does not exist in the database.
-      when(doctorProfileRepository.findById(doctorId))
-              .thenReturn(Optional.empty());
+        // STEP 2: Mock the repository response.
+        // Pretend the doctor does not exist in the database.
 
-      // STEP 3: Act & Assert
-      // Verify that the service rejects the assignment
-     // when the doctor does not exist.
-      assertThrows(DoctorNotFoundException.class, () -> {
-          doctorSpecialtyService.assignDoctorSpecialty(
-                  doctorId,
-                  specialtyId,
-                  primarySpecialty
-          );
-      });
+        when(doctorProfileRepository.findByIdForUpdate(doctorId))
+                .thenReturn(Optional.empty());
 
-}
+        // STEP 3: Act & Assert
+        // Verify that the service rejects the assignment
+        // when the doctor does not exist.
+        assertThrows(DoctorNotFoundException.class, () -> {
+            doctorSpecialtyService.assignDoctorSpecialty(
+                    doctorId,
+                    specialtyId,
+                    primarySpecialty
+            );
+        });
 
-//-------------------------------------------------------------
-@Test
-void shouldRejectAssignmentWhenSpecialtyNotFound() {
+    }
 
-    // STEP 1: Arrange
-    // The doctor exists, but the specialty does not.
-    Long doctorId = 1L;
-    Long specialtyId = 99L;
-    boolean primarySpecialty = false;
+    //-------------------------------------------------------------
+    @Test
+    void shouldRejectAssignmentWhenSpecialtyNotFound() {
 
-    // STEP 2: Create a doctor object for testing.
-    DoctorProfile doctor = new DoctorProfile();
+        // STEP 1: Arrange
+        // The doctor exists, but the specialty does not.
+        Long doctorId = 1L;
+        Long specialtyId = 99L;
+        boolean primarySpecialty = false;
 
-    // Give the doctor the expected ID.
-    doctor.setId(doctorId);
+        // STEP 2: Create a doctor object for testing.
+        DoctorProfile doctor = new DoctorProfile();
 
-    // STEP 3: Mock the DoctorProfileRepository.
-    // Pretend the doctor exists in the database.
-    when(doctorProfileRepository.findById(doctorId))
-            .thenReturn(Optional.of(doctor));
+        // Give the doctor the expected ID.
+        doctor.setId(doctorId);
 
-    // STEP 4: Mock the SpecialtyRepository.
-    // Pretend the specialty does NOT exist in the database.
-    when(specialtyRepository.findById(specialtyId))
-            .thenReturn(Optional.empty());
+        // STEP 3: Mock the DoctorProfileRepository.
+        // Pretend the doctor exists in the database.
 
-    // STEP 5: Act & Assert
-    // Verify that the service throws an exception
-    // because the requested specialty does not exist.
-    assertThrows(SpecialtyNotFoundException.class, () -> {
-        doctorSpecialtyService.assignDoctorSpecialty(
-                doctorId,
-                specialtyId,
-                primarySpecialty
-        );
-    });
-}
-//-------------------------------------------------------------------
-@Test
-void shouldGetAllDoctorSpecialties() {
+        when(doctorProfileRepository.findByIdForUpdate(doctorId))
+                .thenReturn(Optional.of(doctor));
 
-    // STEP 1: Arrange
-    // We want to retrieve all specialties assigned to doctor 1.
-    Long doctorId = 1L;
+        // STEP 4: Mock the SpecialtyRepository.
+        // Pretend the specialty does NOT exist in the database.
+        when(specialtyRepository.findById(specialtyId))
+                .thenReturn(Optional.empty());
 
-    // STEP 2: Create a doctor object for testing.
-    DoctorProfile doctor = new DoctorProfile();
+        // STEP 5: Act & Assert
+        // Verify that the service throws an exception
+        // because the requested specialty does not exist.
+        assertThrows(SpecialtyNotFoundException.class, () -> {
+            doctorSpecialtyService.assignDoctorSpecialty(
+                    doctorId,
+                    specialtyId,
+                    primarySpecialty
+            );
+        });
+    }
+    //-------------------------------------------------------------------
+    @Test
+    void shouldGetAllDoctorSpecialties() {
 
-    // Give the doctor the expected ID.
-    doctor.setId(doctorId);
+        // STEP 1: Arrange
+        // We want to retrieve all specialties assigned to doctor 1.
+        Long doctorId = 1L;
 
-    // STEP 3: Mock the DoctorProfileRepository.
-    // Pretend the doctor exists in the database.
-    when(doctorProfileRepository.findById(doctorId))
-            .thenReturn(Optional.of(doctor));
+        // STEP 2: Create a doctor object for testing.
+        DoctorProfile doctor = new DoctorProfile();
 
-    // STEP 4: Create the first specialty.
-    Specialty specialty1 = new Specialty();
-    specialty1.setId(2L);
+        // Give the doctor the expected ID.
+        doctor.setId(doctorId);
 
-    // STEP 5: Create the second specialty.
-    Specialty specialty2 = new Specialty();
-    specialty2.setId(3L);
+        // STEP 3: Mock the DoctorProfileRepository.
+        // Pretend the doctor exists in the database.
+        when(doctorProfileRepository.findById(doctorId))
+                .thenReturn(Optional.of(doctor));
 
-    // STEP 6: Create two doctor-specialty assignments.
-    // The first specialty is primary.
-    DoctorSpecialty assignment1 =
-            new DoctorSpecialty(doctor, specialty1, true);
+        // STEP 4: Create the first specialty.
+        Specialty specialty1 = new Specialty();
+        specialty1.setId(2L);
 
-    // The second specialty is not primary.
-    DoctorSpecialty assignment2 =
-            new DoctorSpecialty(doctor, specialty2, false);
+        // STEP 5: Create the second specialty.
+        Specialty specialty2 = new Specialty();
+        specialty2.setId(3L);
 
-    // STEP 7: Mock the DoctorSpecialtyRepository.
-    // Pretend the doctor has two specialty assignments.
-    when(doctorSpecialtyRepository.findByDoctorId(doctorId))
-            .thenReturn(List.of(assignment1, assignment2));
+        // STEP 6: Create two doctor-specialty assignments.
+        // The first specialty is primary.
+        DoctorSpecialty assignment1 =
+                new DoctorSpecialty(doctor, specialty1, true);
 
-    // STEP 8: Act
-    // Call the real service method to retrieve the specialties.
-    List<DoctorSpecialty> result =
-            doctorSpecialtyService.getDoctorSpecialties(doctorId);
+        // The second specialty is not primary.
+        DoctorSpecialty assignment2 =
+                new DoctorSpecialty(doctor, specialty2, false);
 
-    // STEP 9: Assert
-    // Verify that the service returns exactly two assignments.
-    assertEquals(2, result.size());
+        // STEP 7: Mock the DoctorSpecialtyRepository.
+        // Pretend the doctor has two specialty assignments.
+        when(doctorSpecialtyRepository.findByDoctorId(doctorId))
+                .thenReturn(List.of(assignment1, assignment2));
 
-    // Verify that the correct specialties were returned.
-    assertEquals(2L, result.get(0).getSpecialty().getId());
-    assertEquals(3L, result.get(1).getSpecialty().getId());
+        // STEP 8: Act
+        // Call the real service method to retrieve the specialties.
+        List<DoctorSpecialty> result =
+                doctorSpecialtyService.getDoctorSpecialties(doctorId);
 
-    // Verify that the first specialty is primary.
-    assertEquals(true, result.get(0).isPrimarySpecialty());
+        // STEP 9: Assert
+        // Verify that the service returns exactly two assignments.
+        assertEquals(2, result.size());
 
-    // Verify that the second specialty is not primary.
-    assertEquals(false, result.get(1).isPrimarySpecialty());
-}
+        // Verify that the correct specialties were returned.
+        assertEquals(2L, result.get(0).getSpecialty().getId());
+        assertEquals(3L, result.get(1).getSpecialty().getId());
 
-//--------------------------------------------------------------------
-@Test
-void shouldNotSaveDuplicateSpecialtyAssignment() {
+        // Verify that the first specialty is primary.
+        assertEquals(true, result.get(0).isPrimarySpecialty());
 
-    // STEP 1: Arrange
-    // Prepare the doctor ID and specialty ID.
-    Long doctorId = 1L;
-    Long specialtyId = 2L;
-    boolean primarySpecialty = false;
+        // Verify that the second specialty is not primary.
+        assertEquals(false, result.get(1).isPrimarySpecialty());
+    }
 
-    // STEP 2: Create a doctor for testing.
-    DoctorProfile doctor = new DoctorProfile();
-    doctor.setId(doctorId);
+    //--------------------------------------------------------------------
+    @Test
+    void shouldNotSaveDuplicateSpecialtyAssignment() {
 
-    // Pretend the doctor exists in the database.
-    when(doctorProfileRepository.findById(doctorId))
-            .thenReturn(Optional.of(doctor));
+        // STEP 1: Arrange
+        // Prepare the doctor ID and specialty ID.
+        Long doctorId = 1L;
+        Long specialtyId = 2L;
+        boolean primarySpecialty = false;
 
-    // STEP 3: Create a specialty for testing.
-    Specialty specialty = new Specialty();
-    specialty.setId(specialtyId);
+        // STEP 2: Create a doctor for testing.
+        DoctorProfile doctor = new DoctorProfile();
+        doctor.setId(doctorId);
 
-    // Pretend the specialty exists in the database.
-    when(specialtyRepository.findById(specialtyId))
-            .thenReturn(Optional.of(specialty));
+        // Pretend the doctor exists in the database.
 
-    // STEP 4: Pretend this specialty is already assigned.
-    when(doctorSpecialtyRepository
-            .existsByDoctorIdAndSpecialtyId(doctorId, specialtyId))
-            .thenReturn(true);
+        when(doctorProfileRepository.findByIdForUpdate(doctorId))
+                .thenReturn(Optional.of(doctor));
 
-    // STEP 5: Act & Assert
-    // Verify that the service rejects the duplicate assignment.
-    assertThrows(DuplicateDoctorSpecialtyException.class, () -> {
-        doctorSpecialtyService.assignDoctorSpecialty(
-                doctorId,
-                specialtyId,
-                primarySpecialty
-        );
-    });
+        // STEP 3: Create a specialty for testing.
+        Specialty specialty = new Specialty();
+        specialty.setId(specialtyId);
 
-    // STEP 6: Verify
-    // Make sure the repository never saves a duplicate assignment.
-    verify(doctorSpecialtyRepository, never())
-            .save(any(DoctorSpecialty.class));
-}
+        // Pretend the specialty exists in the database.
+        when(specialtyRepository.findById(specialtyId))
+                .thenReturn(Optional.of(specialty));
 
-//------------------------------------------------------------------
-@Test
-void shouldNotSaveSecondPrimarySpecialty() {
+        // STEP 4: Pretend this specialty is already assigned.
+        when(doctorSpecialtyRepository
+                .existsByDoctorIdAndSpecialtyId(doctorId, specialtyId))
+                .thenReturn(true);
 
-    // STEP 1: Arrange
-    // Prepare the doctor and specialty IDs.
-    Long doctorId = 1L;
-    Long specialtyId = 3L;
-    boolean primarySpecialty = true;
+        // STEP 5: Act & Assert
+        // Verify that the service rejects the duplicate assignment.
+        assertThrows(DuplicateDoctorSpecialtyException.class, () -> {
+            doctorSpecialtyService.assignDoctorSpecialty(
+                    doctorId,
+                    specialtyId,
+                    primarySpecialty
+            );
+        });
 
-    // STEP 2: Create a doctor for testing.
-    DoctorProfile doctor = new DoctorProfile();
-    doctor.setId(doctorId);
+        // STEP 6: Verify
+        // Make sure the repository never saves a duplicate assignment.
+        verify(doctorSpecialtyRepository, never())
+                .save(any(DoctorSpecialty.class));
+    }
 
-    // Pretend the doctor exists in the database.
-    when(doctorProfileRepository.findById(doctorId))
-            .thenReturn(Optional.of(doctor));
+    //------------------------------------------------------------------
+    @Test
+    void shouldNotSaveSecondPrimarySpecialty() {
 
-    // STEP 3: Create a specialty for testing.
-    Specialty specialty = new Specialty();
-    specialty.setId(specialtyId);
+        // STEP 1: Arrange
+        // Prepare the doctor and specialty IDs.
+        Long doctorId = 1L;
+        Long specialtyId = 3L;
+        boolean primarySpecialty = true;
 
-    // Pretend the specialty exists in the database.
-    when(specialtyRepository.findById(specialtyId))
-            .thenReturn(Optional.of(specialty));
+        // STEP 2: Create a doctor for testing.
+        DoctorProfile doctor = new DoctorProfile();
+        doctor.setId(doctorId);
 
-    // STEP 4: Pretend the doctor already has a primary specialty.
-    when(doctorSpecialtyRepository
-            .existsByDoctorIdAndPrimarySpecialtyTrue(doctorId))
-            .thenReturn(true);
+        // Pretend the doctor exists in the database.
 
-    // STEP 5: Act & Assert
-    // Verify that the service rejects a second primary specialty.
-    assertThrows(PrimarySpecialtyAlreadyExistsException.class, () -> {
-        doctorSpecialtyService.assignDoctorSpecialty(
-                doctorId,
-                specialtyId,
-                primarySpecialty
-        );
-    });
+        when(doctorProfileRepository.findByIdForUpdate(doctorId))
+                .thenReturn(Optional.of(doctor));
 
-    // STEP 6: Verify
-    // Make sure the second primary specialty is never saved.
-    verify(doctorSpecialtyRepository, never())
-            .save(any(DoctorSpecialty.class));
-}
+        // STEP 3: Create a specialty for testing.
+        Specialty specialty = new Specialty();
+        specialty.setId(specialtyId);
 
-//------------------------------------------------------
+        // Pretend the specialty exists in the database.
+        when(specialtyRepository.findById(specialtyId))
+                .thenReturn(Optional.of(specialty));
+
+        // STEP 4: Pretend the doctor already has a primary specialty.
+        when(doctorSpecialtyRepository
+                .existsByDoctorIdAndPrimarySpecialtyTrue(doctorId))
+                .thenReturn(true);
+
+        // STEP 5: Act & Assert
+        // Verify that the service rejects a second primary specialty.
+        assertThrows(PrimarySpecialtyAlreadyExistsException.class, () -> {
+            doctorSpecialtyService.assignDoctorSpecialty(
+                    doctorId,
+                    specialtyId,
+                    primarySpecialty
+            );
+        });
+
+        // STEP 6: Verify
+        // Make sure the second primary specialty is never saved.
+        verify(doctorSpecialtyRepository, never())
+                .save(any(DoctorSpecialty.class));
+    }
+
+    //------------------------------------------------------
     //testing remove doctor specialty
-@Test
-void shouldRemoveDoctorSpecialty() {
-    // STEP 1: Arrange => Create a doctor.
-    DoctorProfile doctor = new DoctorProfile();
-    doctor.setId(8L);
+    @Test
+    void shouldRemoveDoctorSpecialty() {
+        // STEP 1: Arrange => Create a doctor.
+        DoctorProfile doctor = new DoctorProfile();
+        doctor.setId(8L);
 
-    // STEP 2: Create a specialty assignment.
-    DoctorSpecialty assignment = new DoctorSpecialty();
-    assignment.setId(10L);
-    assignment.setDoctor(doctor);
+        // STEP 2: Create a specialty assignment.
+        DoctorSpecialty assignment = new DoctorSpecialty();
+        assignment.setId(10L);
+        assignment.setDoctor(doctor);
 
-    // STEP 3: Mock the repository response.
-    when(doctorSpecialtyRepository.findById(10L))
-            .thenReturn(Optional.of(assignment));
+        // STEP 3: Mock the repository response.
+        when(doctorSpecialtyRepository.findById(10L))
+                .thenReturn(Optional.of(assignment));
 
-    // ACT: Call the service method.
-    doctorSpecialtyService.removeDoctorSpecialty(8L, 10L);
+        // ACT: Call the service method.
+        doctorSpecialtyService.removeDoctorSpecialty(8L, 10L);
 
-    // assert: verify that assignment was deleted
-    verify(doctorSpecialtyRepository).delete(assignment);
-}
-//----------------------------------------------------------------------------
+        // assert: verify that assignment was deleted
+        verify(doctorSpecialtyRepository).delete(assignment);
+    }
+    //----------------------------------------------------------------------------
     // test when the relationship does not exist
     @Test
     void shouldRejectRemovalWhenAssignmentNotFound() {
@@ -401,7 +407,7 @@ void shouldRemoveDoctorSpecialty() {
         verify(doctorSpecialtyRepository, never())
                 .delete(any(DoctorSpecialty.class));
     }
-//        ----------------------------------------------------
+    //        ----------------------------------------------------
     //test rejection when specialty assignment belong to another doctor
     @Test
     void shouldRejectRemovalWhenSpecialtyBelongsToAnotherDoctor(){

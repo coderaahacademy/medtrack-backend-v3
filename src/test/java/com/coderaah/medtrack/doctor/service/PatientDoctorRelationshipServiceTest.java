@@ -59,7 +59,7 @@ public class PatientDoctorRelationshipServiceTest {
         DoctorProfile doctor = new DoctorProfile();
 
         // simulate finding the patient
-        when(patientProfileRepository.findById(patientId))
+        when(patientProfileRepository.findByIdForUpdate(patientId))
                 .thenReturn(Optional.of(patient));
 // simulate finding the doctor
         when(doctorProfileRepository.findById(doctorId))
@@ -108,7 +108,7 @@ public class PatientDoctorRelationshipServiceTest {
                 DoctorRelationshipType.FAMILY_DOCTOR;
 
         // simulate patient not found
-        when(patientProfileRepository.findById(patientId))
+        when(patientProfileRepository.findByIdForUpdate(patientId))
                 .thenReturn(Optional.empty());
 
         //2. act & assert
@@ -141,7 +141,7 @@ public class PatientDoctorRelationshipServiceTest {
         PatientProfile patient = new PatientProfile();
 
         // simulate patient found
-        when(patientProfileRepository.findById(patientId))
+        when(patientProfileRepository.findByIdForUpdate(patientId))
                 .thenReturn(Optional.of(patient));
 
         // simulate doctor not found
@@ -179,7 +179,7 @@ public class PatientDoctorRelationshipServiceTest {
         DoctorProfile doctor = new DoctorProfile();
 
         // Simulate patient found
-        when(patientProfileRepository.findById(patientId))
+        when(patientProfileRepository.findByIdForUpdate(patientId))
                 .thenReturn(Optional.of(patient));
 
         // Simulate doctor found
@@ -222,7 +222,7 @@ public class PatientDoctorRelationshipServiceTest {
         DoctorProfile doctor = new DoctorProfile();
 
         // Simulate patient found
-        when(patientProfileRepository.findById(patientId))
+        when(patientProfileRepository.findByIdForUpdate(patientId))
                 .thenReturn(Optional.of(patient));
 
         // Simulate doctor found
@@ -248,7 +248,6 @@ public class PatientDoctorRelationshipServiceTest {
         assertSame(doctor, result.getDoctor());
         assertEquals(relationshipType, result.getRelationshipType());
         assertTrue(result.isActive());
-
         // Verify that the family doctor check was skipped
         verify(relationshipRepository, never())
                 .existsByPatientIdAndRelationshipTypeAndActiveTrue(

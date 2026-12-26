@@ -9,6 +9,7 @@ import com.coderaah.medtrack.doctor.repository.DoctorSpecialtyRepository;
 import org.springframework.stereotype.Service;
 import com.coderaah.medtrack.doctor.repository.SpecialtyRepository;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 
 @Service
@@ -76,13 +77,16 @@ public class DoctorSpecialtyService {
         }
 
     // Create and save a doctor-specialty assignment.
+    @Transactional
     public DoctorSpecialty assignDoctorSpecialty(
             Long doctorId,
             Long specialtyId,
             boolean primarySpecialty) {
 
         // Find the doctor using the provided ID.
-        DoctorProfile doctor = findDoctorById(doctorId);
+        // Lock the doctor row before checking and saving the assignment.
+        DoctorProfile doctor = doctorProfileRepository.findByIdForUpdate(doctorId)
+                .orElseThrow(() -> new DoctorNotFoundException(doctorId));
 
         // Find the specialty using the provided ID.
         Specialty specialty = findSpecialtyById(specialtyId);

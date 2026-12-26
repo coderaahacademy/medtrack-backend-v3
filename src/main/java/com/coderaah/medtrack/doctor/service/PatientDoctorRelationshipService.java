@@ -9,6 +9,8 @@ import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -27,6 +29,7 @@ public class PatientDoctorRelationshipService {
     }
 
     // first method
+    @Transactional
     public PatientDoctorRelationship assignDoctorToPatient(
             Long patientId,
             Long doctorId,
@@ -46,7 +49,8 @@ public class PatientDoctorRelationshipService {
             throw new InvalidPatientDoctorRelationshipRequestException("Doctor ID is required");
         }
         //step1: check patient existence
-        PatientProfile patient = patientProfileRepository.findById(patientId)
+        // Lock the patient row beofre checking and saving the relationship
+        PatientProfile patient = patientProfileRepository.findByIdForUpdate(patientId)
                 .orElseThrow(() -> new PatientNotFoundException(patientId));
         // step2: check doctor existence
         DoctorProfile doctor = doctorProfileRepository.findById(doctorId)
