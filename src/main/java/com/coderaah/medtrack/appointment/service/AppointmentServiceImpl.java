@@ -1,0 +1,172 @@
+package com.coderaah.medtrack.appointment.service;
+
+import com.coderaah.medtrack.appointment.domain.Appointment;
+import com.coderaah.medtrack.appointment.domain.AppointmentStatus;
+import com.coderaah.medtrack.appointment.dto.AppointmentRequest;
+import com.coderaah.medtrack.appointment.dto.AppointmentResponse;
+import com.coderaah.medtrack.appointment.dto.AppointmentStatusHistoryResponse;
+import com.coderaah.medtrack.appointment.repository.AppointmentRepository;
+import com.coderaah.medtrack.appointment.repository.AppointmentStatusHistoryRepository;
+import com.coderaah.medtrack.doctor.exception.DoctorNotFoundException;
+import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
+import com.coderaah.medtrack.patient.domain.PatientProfile;
+import com.coderaah.medtrack.doctor.domain.DoctorProfile;
+import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
+import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+@Transactional(readOnly = true)
+public class AppointmentServiceImpl implements AppointmentService {
+
+    // Repository dependencies
+    private final AppointmentRepository appointmentRepository;
+    private final PatientProfileRepository patientProfileRepository;
+    private final DoctorProfileRepository doctorProfileRepository;
+    private final AppointmentStatusHistoryRepository historyRepository;
+
+    // Constructor
+
+
+    public AppointmentServiceImpl(AppointmentRepository appointmentRepository, PatientProfileRepository patientProfileRepository, DoctorProfileRepository doctorProfileRepository,  AppointmentStatusHistoryRepository historyRepository) {
+        this.appointmentRepository = appointmentRepository;
+        this.patientProfileRepository = patientProfileRepository;
+        this.doctorProfileRepository = doctorProfileRepository;
+        this.historyRepository = historyRepository;
+    }
+
+
+
+
+
+    // Methods
+
+    @Override
+    @Transactional
+    public AppointmentResponse createAppointment(AppointmentRequest request){
+
+        validateAppointmentRequest(request);
+        PatientProfile patient  = findPatientById(request.patientId());
+        DoctorProfile doctor  = findDoctorById(request.doctorId());
+        checkDoctorAvailability(doctor.getId(),request.scheduledStart(),request.scheduledEnd());
+
+
+        Appointment appointment = new Appointment(
+                patient,
+                doctor,
+                request.scheduledStart(),
+                request.scheduledEnd(),
+                request.appointmentType(),
+                AppointmentStatus.SCHEDULED
+
+        );
+       appointment.setLocation(request.location());
+       appointment.setReason(request.reason());
+
+       Appointment savedAppointment = appointmentRepository.save(appointment);
+
+       return toResponse(savedAppointment);
+
+
+    }
+
+
+
+
+    // -----------------------------------------
+    // PRIVATE HELPER METHODS
+    // -----------------------------------------
+
+    private void checkDoctorAvailability(
+            Long doctorId,
+            LocalDateTime start,
+            LocalDateTime end
+    ) {
+
+        List<AppointmentStatus> blockingStatuses = List.of(
+                AppointmentStatus.SCHEDULED,
+                AppointmentStatus.CONFIRMED
+        );
+
+        if (appointmentRepository.existsOverlappingAppointment(
+                doctorId, start, end, blockingStatuses)) {
+            throw new RuntimeException("Doctor is not available at this time.");
+        }
+    }
+
+
+
+
+    private void validateAppointmentRequest(AppointmentRequest request) {
+        // validation rules
+
+        if (!request.scheduledStart().isBefore(request.scheduledEnd())) {
+            throw new IllegalArgumentException("Start time must be before end time.");
+        }
+
+        if (!request.scheduledStart().isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException("Appointment start time must be in the future.");
+        }
+
+    }
+
+    private PatientProfile findPatientById(Long id) {
+
+        return patientProfileRepository.findById(id)
+                .orElseThrow(() -> new PatientNotFoundException(id));
+    }
+
+
+    private DoctorProfile findDoctorById(Long id) {
+
+        return doctorProfileRepository.findById(id)
+                .orElseThrow(() -> new DoctorNotFoundException(id));
+    }
+
+
+    private AppointmentResponse toResponse(Appointment appointment){
+
+        List<AppointmentStatusHistoryResponse> statusHistory =
+                historyRepository.findByAppointment_Id(appointment.getId())
+                        .stream()
+                        .map(history -> new AppointmentStatusHistoryResponse(
+                                history.getId(),
+                                history.getOldStatus(),
+                                history.getNewStatus(),
+                                history.getChangedByUser() == null
+                                        ? null
+                                        : history.getChangedByUser().getId(),
+                                history.getReason(),
+                                history.getChangedAt()
+                        ))
+                        .toList();
+
+        return new AppointmentResponse(
+                appointment.getId(),
+                appointment.getPatient().getId(),
+                appointment.getDoctor().getId(),
+                appointment.getScheduledStart(),
+                appointment.getScheduledEnd(),
+                appointment.getAppointmentType(),
+                appointment.getLocation(),
+                appointment.getReason(),
+                appointment.getStatus(),
+                appointment.getCreatedAt(),
+                appointment.getUpdatedAt(),
+                statusHistory
+        );
+
+    }
+
+
+
+
+
+
+}
+
+

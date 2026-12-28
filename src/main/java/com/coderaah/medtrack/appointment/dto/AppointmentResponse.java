@@ -2,10 +2,12 @@ package com.coderaah.medtrack.appointment.dto;
 
 import com.coderaah.medtrack.appointment.domain.AppointmentStatus;
 import com.coderaah.medtrack.appointment.domain.AppointmentStatusHistory;
+import com.coderaah.medtrack.appointment.dto.AppointmentStatusHistoryResponse;
 import com.coderaah.medtrack.appointment.domain.AppointmentType;
 
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record AppointmentResponse(
 
@@ -30,6 +32,6 @@ public record AppointmentResponse(
 
         LocalDateTime updatedAt,
 
-        AppointmentStatusHistory appointmentStatusHistory
+        List<AppointmentStatusHistoryResponse> statusHistory
 
-) {}
+        ) {}
