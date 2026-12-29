@@ -5,6 +5,7 @@ import com.coderaah.medtrack.appointment.domain.AppointmentStatus;
 import com.coderaah.medtrack.appointment.dto.AppointmentRequest;
 import com.coderaah.medtrack.appointment.dto.AppointmentResponse;
 import com.coderaah.medtrack.appointment.dto.AppointmentStatusHistoryResponse;
+import com.coderaah.medtrack.appointment.exception.DoctorUnavailableException;
 import com.coderaah.medtrack.appointment.repository.AppointmentRepository;
 import com.coderaah.medtrack.appointment.repository.AppointmentStatusHistoryRepository;
 import com.coderaah.medtrack.doctor.exception.DoctorNotFoundException;
@@ -94,7 +95,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         if (appointmentRepository.existsOverlappingAppointment(
                 doctorId, start, end, blockingStatuses)) {
-            throw new RuntimeException("Doctor is not available at this time.");
+            throw new DoctorUnavailableException();
         }
     }
 

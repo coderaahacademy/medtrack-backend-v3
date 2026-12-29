@@ -2,6 +2,7 @@ package com.coderaah.medtrack.appointment.service;
 
 import com.coderaah.medtrack.appointment.dto.AppointmentRequest;
 import com.coderaah.medtrack.appointment.dto.AppointmentResponse;
+import com.coderaah.medtrack.appointment.exception.DoctorUnavailableException;
 import com.coderaah.medtrack.appointment.repository.AppointmentRepository;
 import com.coderaah.medtrack.appointment.repository.AppointmentStatusHistoryRepository;
 import com.coderaah.medtrack.doctor.repository.DoctorProfileRepository;
@@ -243,13 +244,51 @@ class AppointmentServiceImplTest {
     }
 
 
+    @Test
+    void shouldThrowExceptionWhenDoctorHasOverlappingAppointment() {
 
+        // Arrange
+        LocalDateTime start = LocalDateTime.now().plusHours(2);
+        LocalDateTime end = start.plusHours(1);
 
+        AppointmentRequest request = new AppointmentRequest(
+                1L,
+                2L,
+                start,
+                end,
+                null,
+                null,
+                null
+        );
 
+        PatientProfile patient = mock(PatientProfile.class);
+        DoctorProfile doctor = mock(DoctorProfile.class);
 
+        when(doctor.getId()).thenReturn(2L);
 
+        when(patientProfileRepository.findById(1L))
+                .thenReturn(Optional.of(patient));
 
+        when(doctorProfileRepository.findById(2L))
+                .thenReturn(Optional.of(doctor));
 
+        when(appointmentRepository.existsOverlappingAppointment(
+                eq(2L),
+                eq(start),
+                eq(end),
+                anyList()
+        )).thenReturn(true);
+
+        // Act & Assert
+        assertThrows(
+                DoctorUnavailableException.class,
+                () -> appointmentService.createAppointment(request)
+        );
+
+        // Verify
+        verify(appointmentRepository, never())
+                .save(any(Appointment.class));
+    }
 
 
 }
