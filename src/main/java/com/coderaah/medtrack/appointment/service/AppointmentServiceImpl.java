@@ -29,17 +29,24 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final PatientProfileRepository patientProfileRepository;
     private final DoctorProfileRepository doctorProfileRepository;
     private final AppointmentStatusHistoryRepository historyRepository;
+    private final DoctorAvailabilityService doctorAvailabilityService;
 
     // Constructor
 
 
-    public AppointmentServiceImpl(AppointmentRepository appointmentRepository, PatientProfileRepository patientProfileRepository, DoctorProfileRepository doctorProfileRepository,  AppointmentStatusHistoryRepository historyRepository) {
+    public AppointmentServiceImpl(
+            AppointmentRepository appointmentRepository,
+            PatientProfileRepository patientProfileRepository,
+            DoctorProfileRepository doctorProfileRepository,
+            AppointmentStatusHistoryRepository historyRepository,
+            DoctorAvailabilityService doctorAvailabilityService
+    ) {
         this.appointmentRepository = appointmentRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.doctorProfileRepository = doctorProfileRepository;
         this.historyRepository = historyRepository;
+        this.doctorAvailabilityService = doctorAvailabilityService;
     }
-
 
 
 
@@ -55,6 +62,15 @@ public class AppointmentServiceImpl implements AppointmentService {
         DoctorProfile doctor  = findDoctorById(request.doctorId());
         checkDoctorAvailability(doctor.getId(),request.scheduledStart(),request.scheduledEnd());
 
+        boolean isAvailable = doctorAvailabilityService.isDoctorAvailable(
+                doctor.getId(),
+                request.scheduledStart(),
+                request.scheduledEnd()
+        );
+
+        if (!isAvailable) {
+            throw new DoctorUnavailableException();
+        }
 
         Appointment appointment = new Appointment(
                 patient,

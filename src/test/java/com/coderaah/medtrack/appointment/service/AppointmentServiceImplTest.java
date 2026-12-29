@@ -12,6 +12,7 @@ import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.doctor.exception.DoctorNotFoundException;
 import com.coderaah.medtrack.appointment.domain.Appointment;
 import com.coderaah.medtrack.appointment.domain.AppointmentStatus;
+import com.coderaah.medtrack.appointment.service.DoctorAvailabilityService;
 import com.coderaah.medtrack.patient.domain.PatientProfile;
 import com.coderaah.medtrack.doctor.domain.DoctorProfile;
 
@@ -47,6 +48,9 @@ class AppointmentServiceImplTest {
 
     @Mock
     private DoctorProfileRepository doctorProfileRepository;
+
+    @Mock
+    private DoctorAvailabilityService doctorAvailabilityService;
 
     @Mock
     private AppointmentStatusHistoryRepository historyRepository;
@@ -215,6 +219,13 @@ class AppointmentServiceImplTest {
                 eq(end),
                 anyList()
         )).thenReturn(false);
+
+        // Doctor is available during the requested time
+        when(doctorAvailabilityService.isDoctorAvailable(
+                2L,
+                start,
+                end
+        )).thenReturn(true);
 
         // Save appointment
         when(appointmentRepository.save(any(Appointment.class)))
