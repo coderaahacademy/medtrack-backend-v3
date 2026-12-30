@@ -24,8 +24,11 @@ import com.coderaah.medtrack.prescription.repository.PrescriptionItemRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionRepository;
 import com.coderaah.medtrack.prescription.repository.PrescriptionStatusHistoryRepository;
 import com.coderaah.medtrack.visit.repository.VisitRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,6 +46,7 @@ public class PrescriptionService {
     private final VisitRepository visitRepository;
     private final MedicationRepository medicationRepository;
     private final UserAccountRepository userAccountRepository;
+    private final EntityManager entityManager;
 
     public PrescriptionService(
             PrescriptionRepository prescriptionRepository,
@@ -50,13 +54,15 @@ public class PrescriptionService {
             PrescriptionStatusHistoryRepository historyRepository,
             VisitRepository visitRepository,
             MedicationRepository medicationRepository,
-            UserAccountRepository userAccountRepository) {
+            UserAccountRepository userAccountRepository,
+            EntityManager entityManager) {
         this.prescriptionRepository = prescriptionRepository;
         this.itemRepository = itemRepository;
         this.historyRepository = historyRepository;
         this.visitRepository = visitRepository;
         this.medicationRepository = medicationRepository;
         this.userAccountRepository = userAccountRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -154,18 +160,18 @@ public class PrescriptionService {
 
     /**
      * Persists the ISSUED -> EXPIRED transition (with status history) once the expiration date has passed.
-     * The row is re-read under a lock so concurrent readers record the transition only once.
+     * The entity may have been loaded before another transaction expired it, so it is refreshed under a
+     * row lock and checked again. A locking query alone would keep the cached state.
      */
-    private Prescription expireIfOverdue(Prescription prescription) {
+    private void expireIfOverdue(Prescription prescription) {
         if (!isOverdue(prescription)) {
-            return prescription;
+            return;
         }
-        Prescription locked = requirePrescriptionForUpdate(prescription.getId());
-        if (isOverdue(locked)) {
-            recordTransition(locked, PrescriptionStatus.EXPIRED,
-                    locked.getExpiresAt().plusDays(1).atStartOfDay(), EXPIRY_REASON, null);
+        entityManager.refresh(prescription, LockModeType.PESSIMISTIC_WRITE);
+        if (isOverdue(prescription)) {
+            recordTransition(prescription, PrescriptionStatus.EXPIRED,
+                    prescription.getExpiresAt().plusDays(1).atStartOfDay(), EXPIRY_REASON, null);
         }
-        return locked;
     }
 
     private Prescription requireDraftForUpdate(Long id) {
@@ -198,7 +204,8 @@ public class PrescriptionService {
     // Reads are not read-only because they may persist a lazily detected expiry.
     @Transactional
     public PrescriptionResponse getPrescription(Long id) {
-        Prescription prescription = expireIfOverdue(requirePrescription(id));
+        Prescription prescription = requirePrescription(id);
+        expireIfOverdue(prescription);
         return toResponse(prescription, itemRepository.findAllByPrescription_Id(id));
     }
 
@@ -221,7 +228,10 @@ public class PrescriptionService {
             return List.of();
         }
 
-        prescriptions = prescriptions.stream().map(this::expireIfOverdue).toList();
+        // Lock in id order so that concurrent list requests cannot deadlock each other.
+        prescriptions.stream()
+                .sorted(Comparator.comparing(Prescription::getId))
+                .forEach(this::expireIfOverdue);
         List<Long> ids = prescriptions.stream().map(Prescription::getId).toList();
         Map<Long, List<PrescriptionItem>> itemsByPrescription = itemRepository
                 .findAllByPrescription_IdIn(ids)

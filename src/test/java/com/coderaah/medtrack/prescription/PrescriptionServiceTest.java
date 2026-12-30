@@ -25,6 +25,8 @@ import com.coderaah.medtrack.prescription.repository.PrescriptionStatusHistoryRe
 import com.coderaah.medtrack.prescription.service.PrescriptionService;
 import com.coderaah.medtrack.visit.domain.Visit;
 import com.coderaah.medtrack.visit.repository.VisitRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -70,6 +72,9 @@ class PrescriptionServiceTest {
 
     @Mock
     private PrescriptionStatusHistoryRepository historyRepository;
+
+    @Mock
+    private EntityManager entityManager;
 
     @InjectMocks
     private PrescriptionService prescriptionService;
@@ -270,10 +275,10 @@ class PrescriptionServiceTest {
                 LocalDateTime.now().minusDays(2), expiresAt, null);
         prescription.setId(1L);
         when(prescriptionRepository.findById(1L)).thenReturn(Optional.of(prescription));
-        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
 
         assertEquals(PrescriptionStatus.EXPIRED, prescriptionService.getPrescription(1L).status());
 
+        verify(entityManager).refresh(prescription, LockModeType.PESSIMISTIC_WRITE);
         var history = savedHistory();
         assertEquals(PrescriptionStatus.ISSUED, history.getOldStatus());
         assertEquals(PrescriptionStatus.EXPIRED, history.getNewStatus());
@@ -288,7 +293,6 @@ class PrescriptionServiceTest {
                 LocalDateTime.now().minusDays(2), LocalDate.now().minusDays(1), null);
         prescription.setId(1L);
         when(prescriptionRepository.findById(1L)).thenReturn(Optional.of(prescription));
-        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
 
         prescriptionService.getPrescription(1L);
         prescriptionService.getPrescription(1L);
@@ -314,7 +318,6 @@ class PrescriptionServiceTest {
         prescription.setId(1L);
         when(prescriptionRepository.findAllByVisit_Id(10L)).thenReturn(List.of(prescription));
         when(prescriptionRepository.findById(1L)).thenReturn(Optional.of(prescription));
-        when(prescriptionRepository.findForUpdateById(1L)).thenReturn(Optional.of(prescription));
         when(itemRepository.findAllByPrescription_IdIn(List.of(1L))).thenReturn(List.of());
 
         assertEquals(PrescriptionStatus.EXPIRED,
