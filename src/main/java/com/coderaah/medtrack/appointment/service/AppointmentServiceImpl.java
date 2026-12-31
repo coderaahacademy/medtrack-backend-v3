@@ -5,6 +5,7 @@ import com.coderaah.medtrack.appointment.domain.AppointmentStatus;
 import com.coderaah.medtrack.appointment.dto.AppointmentRequest;
 import com.coderaah.medtrack.appointment.dto.AppointmentResponse;
 import com.coderaah.medtrack.appointment.dto.AppointmentStatusHistoryResponse;
+import com.coderaah.medtrack.appointment.exception.AppointmentNotFoundException;
 import com.coderaah.medtrack.appointment.exception.DoctorUnavailableException;
 import com.coderaah.medtrack.appointment.repository.AppointmentRepository;
 import com.coderaah.medtrack.appointment.repository.AppointmentStatusHistoryRepository;
@@ -60,7 +61,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         validateAppointmentRequest(request);
         PatientProfile patient  = findPatientById(request.patientId());
         DoctorProfile doctor  = findDoctorById(request.doctorId());
-        checkDoctorAvailability(doctor.getId(),request.scheduledStart(),request.scheduledEnd());
+        checkForOverlappingAppointments(doctor.getId(),request.scheduledStart(),request.scheduledEnd());
 
         boolean isAvailable = doctorAvailabilityService.isDoctorAvailable(
                 doctor.getId(),
@@ -87,8 +88,98 @@ public class AppointmentServiceImpl implements AppointmentService {
        Appointment savedAppointment = appointmentRepository.save(appointment);
 
        return toResponse(savedAppointment);
+    }
 
 
+    @Override
+    @Transactional
+    public void cancelAppointment(Long appointmentId, String reason) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new AppointmentNotFoundException(
+                        "Appointment not found with id: " + appointmentId
+                ));
+
+        if (appointment.getStatus() != AppointmentStatus.SCHEDULED &&
+                appointment.getStatus() != AppointmentStatus.CONFIRMED) {
+            throw new IllegalStateException(
+                    "Only scheduled or confirmed appointments can be cancelled."
+            );
+        }
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Cancellation reason is required.");
+        }
+
+        appointment.setCancellationReason(reason.trim());
+        AppointmentStatus oldStatus = appointment.getStatus();
+        appointment.setStatus(AppointmentStatus.CANCELLED);
+    }
+
+
+    @Override
+    @Transactional
+    public void confirmAppointment(Long appointmentId) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new AppointmentNotFoundException(
+                        "Appointment not found with id: " + appointmentId
+                ));
+
+        if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
+            throw new IllegalStateException(
+                    "Only scheduled appointments can be confirmed."
+            );
+        }
+
+        AppointmentStatus oldStatus = appointment.getStatus();
+
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+
+        appointmentRepository.save(appointment);
+    }
+
+    @Override
+    @Transactional
+    public void completeAppointment(Long appointmentId) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new AppointmentNotFoundException(
+                        "Appointment not found with id: " + appointmentId
+                ));
+
+        if (appointment.getStatus() != AppointmentStatus.CONFIRMED) {
+            throw new IllegalStateException(
+                    "Only confirmed appointments can be completed."
+            );
+        }
+
+        AppointmentStatus oldStatus = appointment.getStatus();
+
+        appointment.setStatus(AppointmentStatus.COMPLETED);
+
+        appointmentRepository.save(appointment);
+    }
+
+    @Override
+    @Transactional
+    public void markAppointmentAsNoShow(Long appointmentId) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new AppointmentNotFoundException(
+                        "Appointment not found with id: " + appointmentId
+                ));
+
+        if (appointment.getStatus() != AppointmentStatus.CONFIRMED) {
+            throw new IllegalStateException(
+                    "Only confirmed appointments can be marked as no-show."
+            );
+        }
+
+        AppointmentStatus oldStatus = appointment.getStatus();
+
+        appointment.setStatus(AppointmentStatus.NO_SHOW);
+
+        appointmentRepository.save(appointment);
     }
 
 
@@ -98,7 +189,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     // PRIVATE HELPER METHODS
     // -----------------------------------------
 
-    private void checkDoctorAvailability(
+    private void checkForOverlappingAppointments(
             Long doctorId,
             LocalDateTime start,
             LocalDateTime end

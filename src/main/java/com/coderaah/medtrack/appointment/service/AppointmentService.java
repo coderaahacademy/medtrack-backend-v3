@@ -9,6 +9,12 @@ public interface AppointmentService {
 
     AppointmentResponse createAppointment(AppointmentRequest request);
 
+    void cancelAppointment(Long appointmentId, String reason);
+    void confirmAppointment(Long appointmentId);
+    void completeAppointment(Long appointmentId);
+    void markAppointmentAsNoShow(Long appointmentId);
+
+
 
 
  }
