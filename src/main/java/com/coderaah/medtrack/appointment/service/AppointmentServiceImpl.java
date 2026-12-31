@@ -2,6 +2,7 @@ package com.coderaah.medtrack.appointment.service;
 
 import com.coderaah.medtrack.appointment.domain.Appointment;
 import com.coderaah.medtrack.appointment.domain.AppointmentStatus;
+import com.coderaah.medtrack.appointment.domain.AppointmentStatusHistory;
 import com.coderaah.medtrack.appointment.dto.AppointmentRequest;
 import com.coderaah.medtrack.appointment.dto.AppointmentResponse;
 import com.coderaah.medtrack.appointment.dto.AppointmentStatusHistoryResponse;
@@ -172,6 +173,14 @@ public class AppointmentServiceImpl implements AppointmentService {
         appointment.setCancellationReason(reason.trim());
         AppointmentStatus oldStatus = appointment.getStatus();
         appointment.setStatus(AppointmentStatus.CANCELLED);
+        saveStatusHistory(
+                appointment,
+                oldStatus,
+                AppointmentStatus.CANCELLED,
+                reason.trim()
+        );
+
+        appointmentRepository.save(appointment);
     }
 
 
@@ -193,6 +202,12 @@ public class AppointmentServiceImpl implements AppointmentService {
         AppointmentStatus oldStatus = appointment.getStatus();
 
         appointment.setStatus(AppointmentStatus.CONFIRMED);
+        saveStatusHistory(
+                appointment,
+                oldStatus,
+                AppointmentStatus.CONFIRMED,
+                null
+        );
 
         appointmentRepository.save(appointment);
     }
@@ -216,6 +231,13 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         appointment.setStatus(AppointmentStatus.COMPLETED);
 
+        saveStatusHistory(
+                appointment,
+                oldStatus,
+                AppointmentStatus.COMPLETED,
+                null
+        );
+
         appointmentRepository.save(appointment);
     }
 
@@ -237,6 +259,13 @@ public class AppointmentServiceImpl implements AppointmentService {
         AppointmentStatus oldStatus = appointment.getStatus();
 
         appointment.setStatus(AppointmentStatus.NO_SHOW);
+        saveStatusHistory(
+                appointment,
+                oldStatus,
+                AppointmentStatus.NO_SHOW,
+                null
+        );
+
 
         appointmentRepository.save(appointment);
     }
@@ -330,7 +359,22 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
 
+    private void saveStatusHistory(
+            Appointment appointment,
+            AppointmentStatus oldStatus,
+            AppointmentStatus newStatus,
+            String reason) {
 
+        AppointmentStatusHistory history = new AppointmentStatusHistory(
+                appointment,
+                oldStatus,
+                newStatus,
+                null,
+                reason
+        );
+
+        historyRepository.save(history);
+    }
 
 
 
