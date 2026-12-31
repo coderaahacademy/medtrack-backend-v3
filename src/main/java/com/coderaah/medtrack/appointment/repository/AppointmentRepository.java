@@ -15,6 +15,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByDoctor_Id(Long doctorId);
     List<Appointment> findByPatient_Id(Long patientId);
 
+    List<Appointment> findByDoctor_IdAndScheduledStartGreaterThanEqualAndScheduledStartLessThan(
+            Long doctorId,
+            LocalDateTime startOfDay,
+            LocalDateTime startOfNextDay
+    );
+
 
     @Query("""
     SELECT CASE WHEN COUNT(a) > 0 THEN true ELSE false END
@@ -30,6 +36,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             @Param("newEnd") LocalDateTime newEnd,
             @Param("statuses") List<AppointmentStatus> statuses
     );
+
+
+
 
 
 }

@@ -17,7 +17,7 @@ import com.coderaah.medtrack.patient.exception.PatientNotFoundException;
 import com.coderaah.medtrack.patient.repository.PatientProfileRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -89,6 +89,65 @@ public class AppointmentServiceImpl implements AppointmentService {
 
        return toResponse(savedAppointment);
     }
+
+
+    @Override
+    public AppointmentResponse getAppointmentById(Long appointmentId) {
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new AppointmentNotFoundException(
+                        "Appointment not found with id: " + appointmentId
+                ));
+
+        return toResponse(appointment);
+    }
+
+    @Override
+    public List<AppointmentResponse> getAppointmentsForPatient(Long patientId) {
+
+        List<Appointment> appointments =
+                appointmentRepository.findByPatient_Id(patientId);
+
+        return appointments.stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+
+    @Override
+    public List<AppointmentResponse> getAppointmentsForDoctor(Long doctorId) {
+
+        List<Appointment> appointments =
+                appointmentRepository.findByDoctor_Id(doctorId);
+
+        return appointments.stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+
+    @Override
+    public List<AppointmentResponse> getAppointmentsForDoctorByDate(
+            Long doctorId,
+            LocalDate date
+    ) {
+        LocalDateTime startOfDay = date.atStartOfDay();
+        LocalDateTime startOfNextDay = date.plusDays(1).atStartOfDay();
+
+        List<Appointment> appointments =
+                appointmentRepository
+                        .findByDoctor_IdAndScheduledStartGreaterThanEqualAndScheduledStartLessThan(
+                                doctorId,
+                                startOfDay,
+                                startOfNextDay
+                        );
+
+        return appointments.stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+
 
 
     @Override
